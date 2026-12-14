@@ -101,176 +101,106 @@ The project follows **Clean Architecture** principles with a clear separation of
 
 ```
 src/
-├─ main.ts                                       # Bootstrap: DI container, global middlewares/filters/pipes
-├─ app.module.ts                                 # Root module (wires cross-cutting modules)
-├─ app-http.module.ts                            # HTTP composition root (controllers, filters, interceptors)
-
-├─ config/                                       # Typed config, env validation, DI tokens
-│  ├─ config.module.ts                           # Loads/validates env; exposes ConfigService globally
-│  ├─ env.schema.ts                              # class-validator schema for process.env
-│  ├─ tokens.ts                                  # IoC tokens (ports/adapters, buses, stores)
-│  └─ defaults.ts                                # Sensible defaults (timeouts, limits, pagination caps)
-
-├─ common/                                       # Cross-cutting concerns (reused everywhere)
-│  ├─ http/
-│  │  ├─ filters/
-│  │  │  └─ problem-details.filter.ts            # RFC7807 mapper
-│  │  ├─ interceptors/
-│  │  │  ├─ logging.interceptor.ts               # Structured request logs (method, path, latency, reqId)
-│  │  │  ├─ timeout.interceptor.ts               # Request timeout guardrail
-│  │  │  └─ version-deprecation.interceptor.ts   # API version deprecation warnings
-│  │  ├─ guards/                                 # HTTP guards (RBAC/ABAC), auth checks
-│  │  └─ pipes/
-│  │     └─ validation.pipe.ts                   # Global ValidationPipe config
-│  ├─ security/
-│  │  ├─ helmet.ts                               # Secure headers for HTTP endpoints
-│  │  ├─ rate-limiter.ts                         # Throttling config (Redis-backed)
-│  │  ├─ cors.ts                                 # CORS allowlist configuration
-│  │  ├─ geolocation.service.ts                  # Geolocation-based access control
-│  │  ├─ ip-control.service.ts                   # IP whitelisting/blacklisting
-│  │  └─ ssrf-protection.service.ts              # SSRF prevention
+├─ main.ts                                       # Bootstrap (security middleware, versioning, Swagger)
+├─ app.module.ts                                 # Root module (global guards/interceptors)
+├─ app-http.module.ts                            # HTTP feature modules
+├─ app-graphql.module.ts                         # GraphQL wiring (currently disabled)
+│
+├─ config/                                       # Typed configuration
+│  ├─ config.module.ts
+│  ├─ auth.config.ts
+│  ├─ defaults.ts
+│  ├─ queue.config.ts
+│  ├─ tokens.ts
+│  └─ env/
+│     └─ env.schema.ts                           # Joi validation of environment variables
+│
+├─ common/                                       # Cross-cutting concerns (no business logic)
+│  ├─ auth/strategies/                           # Passport access/refresh token strategies
+│  ├─ data-protection/                           # PII masking
+│  ├─ decorators/
+│  ├─ errors/                                    # DomainError base, error codes, RFC 7807 problem
+│  ├─ filters/                                   # problem-details (HTTP) & GraphQL exception filters
+│  ├─ guards/                                    # CSRF, DDoS, geolocation, IP control, throttler proxy
+│  ├─ interceptors/                              # Logging, version deprecation
 │  ├─ observability/
-│  │  └─ logger.module.ts                        # Winston logger with daily rotation
-│  ├─ errors/
-│  │  ├─ domain-error.ts                         # Base domain error (no transport coupling)
-│  │  └─ error-codes.ts                          # Uniform error codes (stable identifiers)
-│  ├─ persistence/
-│  │  └─ pagination.ts                           # Offset/cursor helpers (sort keys, nextCursor)
-│  ├─ auth/
-│  │  └─ strategies/                             # Cross-cutting auth guards (JWT, OAuth, etc.)
-│  │     ├─ access-token.strategy.ts             # Access token guard (HTTP)
-│  │     ├─ refresh-token.strategy.ts            # Refresh token guard with logout validation
-│  │     └─ logout-token-validate.service.ts     # Token revocation validation
-│  ├─ guards/
-│  │  ├─ ddos-protection.guard.ts                # DDoS protection guard
-│  │  ├─ geolocation.guard.ts                    # Geolocation guard
-│  │  ├─ ip-control.guard.ts                     # IP control guard
-│  │  └─ throttler-proxy.guard.ts                # Rate limiting guard
-│  └─ decorators/
-│     └─ public.decorator.ts                     # Public route decorator (skip auth)
-
-├─ modules/                                      # All bounded contexts (DDD modules)
+│  │  ├─ logger/                                 # logger.module.ts, logger.service.ts (Winston)
+│  │  └─ x-request-id.middleware.ts
+│  ├─ pagination/
+│  ├─ persistence/uow/                           # Unit of Work port + DI token
+│  ├─ pipes/                                     # Global validation pipe
+│  ├─ security/                                  # Helmet, CORS, rate limiting, Redis throttler storage, SSRF
+│  ├─ swagger/decorators/                        # ApiDoc() — composes OpenAPI decorators
+│  └─ version/                                   # API version constants & versioning config
 │
-│  ├─ _shared/                                   # Shared utilities across modules (NOT business logic)
-│  │  └─ constants.ts                            # Constants reused inside modules
-│
-│  ├─ auth/                                      # Bounded Context: Authentication Domain
+├─ modules/
+│  ├─ _shared/constants.ts                       # Routes & messages shared by modules
 │  │
-│  │  ├─ domain/                                 # PURE Domain Layer (no NestJS, no Prisma, no HTTP)
-│  │  │  ├─ entities/                            # Domain Entities → define state + invariants
-│  │  │  │  └─ user.entity.ts
-│  │  │  ├─ value-objects/                       # Immutable value objects (Email, Password, etc.)
-│  │  │  │  ├─ email.vo.ts
-│  │  │  │  └─ password.vo.ts
-│  │  │  ├─ enums/                               # Domain enumerations
-│  │  │  │  └─ login-source.enum.ts
-│  │  │  ├─ events/                              # Domain events (past-tense: UserRegistered)
-│  │  │  ├─ repositories/                        # Repository PORTS (interfaces — no implementation)
-│  │  │  │  ├─ user.repository.port.ts           # User repository port
-│  │  │  │  ├─ email.service.port.ts             # Email service port (for sending OTP emails)
-│  │  │  │  ├─ otp-cache.port.ts                 # OTP cache port (for storing/retrieving OTPs)
-│  │  │  │  ├─ activity-cache.port.ts            # Activity cache port (for tracking user activity)
-│  │  │  │  ├─ jwt-service.port.ts               # JWT service port (for token generation)
-│  │  │  │  └─ logger.port.ts                    # Logger port (for application logging)
-│  │  │  └─ errors/                              # Domain-specific exceptions (business rule violations)
-│  │  │     ├─ account-locked.error.ts
-│  │  │     ├─ cache-error.error.ts
-│  │  │     ├─ email-already-exists.error.ts
-│  │  │     ├─ email-service-error.error.ts
-│  │  │     ├─ invalid-credentials.error.ts
-│  │  │     ├─ invalid-otp.error.ts
-│  │  │     ├─ user-not-found.error.ts
-│  │  │     └─ user-not-verified.error.ts
-│  │
-│  │  ├─ application/                            # Application Layer (Use-Cases) — Orchestrates domain
-│  │  │  ├─ di-tokens.ts                         # Dependency Injection tokens for ports
-│  │  │  ├─ services/                            # Application Services (business logic, utilities)
-│  │  │  │  ├─ auth.service.ts                   # Main application service (orchestrates use-cases)
-│  │  │  │  ├─ common-auth.service.ts            # Common auth utilities (data/token sanitization)
-│  │  │  │  ├─ user.service.ts                   # User operations service
-│  │  │  │  ├─ otp.service.ts                    # OTP operations service
-│  │  │  │  ├─ otp-domain.service.ts             # OTP generation domain service
-│  │  │  │  ├─ password-policy.service.ts        # Password hashing service
-│  │  │  │  ├─ password-validation.service.ts    # Password validation business logic
-│  │  │  │  ├─ last-activity-track.service.ts    # User activity tracking service
-│  │  │  │  └─ logout.service.ts                 # Logout operations service
-│  │  │  ├─ dto/                                 # Data Transfer Objects (request/response)
-│  │  │  │  ├─ auth-request.dto.ts               # Request DTOs (SignupDto, SigninDto, etc.)
-│  │  │  │  ├─ auth-response.dto.ts              # Response DTOs (Success/Error responses)
-│  │  │  │  └─ auth-base.dto.ts                  # Base DTOs (Tokens, BaseResponseDto)
-│  │  │  ├─ commands/                            # Write-side operations (state-changing commands)
-│  │  │  │  ├─ register-user.command.ts
-│  │  │  │  ├─ sign-in.command.ts
-│  │  │  │  ├─ verify-otp.command.ts
-│  │  │  │  ├─ resend-otp.command.ts
-│  │  │  │  ├─ forget-password.command.ts
-│  │  │  │  ├─ change-password.command.ts
-│  │  │  │  ├─ refresh-token.command.ts
-│  │  │  │  └─ oauth-sign-in.command.ts
-│  │  │  ├─ use-cases/                           # Application use-cases (orchestrate commands & domain)
-│  │  │  │  ├─ register-user.use-case.ts
-│  │  │  │  ├─ sign-in.use-case.ts
-│  │  │  │  ├─ verify-otp.use-case.ts
-│  │  │  │  ├─ resend-otp.use-case.ts
-│  │  │  │  ├─ forget-password.use-case.ts
-│  │  │  │  ├─ change-password.use-case.ts
-│  │  │  │  ├─ refresh-token.use-case.ts
-│  │  │  │  ├─ oauth-sign-in.use-case.ts
-│  │  │  │  └─ token-config.factory.ts           # Token configuration factory
-│  │  │  ├─ mappers/                             # Domain ↔ DTO/View mapping (no ORM, pure mapping)
-│  │  │  │  └─ user.mapper.ts
-│  │  │  └─ types/                               # Application-specific types
+│  ├─ auth/                                      # Bounded context: Authentication
+│  │  ├─ auth.module.ts                          # Binds every port to its adapter
+│  │  │
+│  │  ├─ domain/                                 # PURE TypeScript — no NestJS, no Prisma
+│  │  │  ├─ entities/user.entity.ts
+│  │  │  ├─ value-objects/                       # email.vo.ts, password.vo.ts
+│  │  │  ├─ enums/login-source.enum.ts
+│  │  │  ├─ errors/                              # *.error.ts (extend DomainError)
+│  │  │  └─ ports/                               # Interfaces implemented by infrastructure
+│  │  │     ├─ user.repository.port.ts           # + TransactionHandle (opaque tx type)
+│  │  │     ├─ email.service.port.ts
+│  │  │     ├─ otp-cache.port.ts
+│  │  │     ├─ activity-cache.port.ts
+│  │  │     ├─ cache.port.ts                     # Generic key-value store (Redis)
+│  │  │     ├─ dev-otp-viewer.port.ts
+│  │  │     ├─ jti-allowlist.port.ts             # Refresh-token rotation/revocation
+│  │  │     ├─ jti-generator.port.ts
+│  │  │     ├─ user-session-index.port.ts
+│  │  │     ├─ jwt-service.port.ts
+│  │  │     ├─ logger.port.ts
+│  │  │     ├─ otp-generator.port.ts
+│  │  │     └─ password-hasher.port.ts
+│  │  │
+│  │  ├─ application/                            # Orchestration — depends only on domain ports
+│  │  │  ├─ di-tokens.ts                         # Symbol tokens for every port
+│  │  │  ├─ commands/                            # *.command.ts (built via fromInput())
+│  │  │  ├─ use-cases/                           # *.use-case.ts (one per business action)
+│  │  │  ├─ services/                            # *.service.ts (AuthService facade + helpers)
+│  │  │  ├─ mappers/user.mapper.ts
+│  │  │  └─ types/
+│  │  │     ├─ auth-inputs.type.ts               # Inputs accepted by commands/services
+│  │  │     ├─ auth-results.type.ts              # Results returned by use cases
 │  │  │     └─ auth.types.ts
+│  │  │
+│  │  ├─ infrastructure/                         # Adapters — every file is *.adapter.ts
+│  │  │  ├─ prisma/                              # user.repository.adapter.ts, user.prisma.mapper.ts
+│  │  │  ├─ uow/prisma.uow.adapter.ts
+│  │  │  ├─ cache/                               # otp-cache, activity-cache, redis-cache, dev-otp-viewer
+│  │  │  ├─ session/                             # jti-allowlist, jti-generator, user-session-index
+│  │  │  ├─ email/                               # email.service, otp-email-dev, otp-email-production
+│  │  │  ├─ jwt/jwt.adapter.ts
+│  │  │  ├─ oauth/                               # google.adapter.ts, facebook.adapter.ts (Passport)
+│  │  │  ├─ observability/logger.adapter.ts
+│  │  │  ├─ otp/otp-generator.adapter.ts
+│  │  │  └─ password/password-hasher.adapter.ts
+│  │  │
+│  │  └─ interface/                              # Presentation — HTTP only
+│  │     ├─ controllers/                         # auth.controller.ts, csrf.controller.ts
+│  │     ├─ dto/
+│  │     │  ├─ auth-base.dto.ts
+│  │     │  ├─ request/auth-request.dto.ts       # class-validator DTOs
+│  │     │  └─ response/auth-response.dto.ts
+│  │     ├─ swagger/                             # auth.swagger.ts, csrf.swagger.ts (ApiDoc options)
+│  │     ├─ interceptors/track-last-activity.interceptor.ts
+│  │     └─ validators/                          # password.decorator.ts, password.validator.ts
 │  │
-│  │  ├─ infrastructure/                         # Infrastructure Layer (Adapters to technologies)
-│  │  │  ├─ prisma/                              # Prisma persistence layer implementations
-│  │  │  │  ├─ user.prisma.mapper.ts             # Maps Prisma models ↔ Domain Entities
-│  │  │  │  └─ user.prisma.repository.ts         # Repository adapter (implements UserRepositoryPort)
-│  │  │  ├─ cache/                               # Cache adapters (Redis implementations)
-│  │  │  │  ├─ otp.cache.ts                      # OTP cache adapter (implements OtpCachePort)
-│  │  │  │  └─ activity.cache.ts                 # Activity cache adapter (implements ActivityCachePort)
-│  │  │  ├─ oauth-strategies/                    # OAuth provider strategies (Facebook, Google)
-│  │  │  │  ├─ facebook.strategy.ts              # Passport Facebook strategy
-│  │  │  │  └─ google.strategy.ts                # Passport Google strategy
-│  │  │  ├─ adapters/                            # Infrastructure adapters
-│  │  │  │  ├─ email.adapter.ts                  # Email service adapter (implements EmailServicePort)
-│  │  │  │  ├─ jwt.adapter.ts                    # JWT adapter (implements JwtServicePort)
-│  │  │  │  ├─ logger.adapter.ts                 # Logger adapter (implements LoggerPort)
-│  │  │  │  ├─ otp-generator.adapter.ts          # OTP generation adapter
-│  │  │  │  └─ password.adapter.ts               # Password hashing adapter
-│  │  │  └─ repositories/                        # Repository implementations
-│  │  │     └─ user.repository.ts                # User repository implementation
-│  │
-│  │  └─ interface/                              # Delivery Layer (No business logic)
-│  │     ├─ http/                                # REST API Adapters (Controllers)
-│  │     │  ├─ auth.controller.ts                # HTTP endpoints → call use-cases only (thin layer)
-│  │     │  └─ interceptors/                     # HTTP interceptors
-│  │     │     └─ track-last-activity.interceptor.ts
-│  │     └─ validators/                          # Framework adapters (class-validator decorators)
-│  │        ├─ password-validator.class.ts       # Thin adapter delegating to PasswordValidationService
-│  │        └─ password-decorator.decorator.ts   # Decorator factory for @PasswordValidation()
-│  │
-│  └─ dev/                                       # Development tools (only in dev mode)
-│     ├─ dev.module.ts                           # Dev module (conditionally loaded)
-│     ├─ dev-otp-viewer.controller.ts            # OTP viewer for testing
-│     └─ templates/
-│        └─ otp-viewer.hbs                       # OTP viewer HTML template
-
-├─ health/
-│  └─ health.controller.ts                       # /health /ready /live probes (HTTP)
-
-└─ platform/                                     # Concrete infrastructure wiring
-   ├─ prisma/
-   │  ├─ prisma.module.ts                        # Registers Prisma + repository bindings
-   │  └─ prisma.service.ts                       # Prisma Client service
-   ├─ jwt/                                       # JWT token infrastructure
-   │  ├─ jwt.module.ts                           # JWT module configuration
-   │  └─ jwt.service.ts                          # Token generation/validation service
-   ├─ redis/                                     # Redis client module
-   │  ├─ redis.module.ts                         # Redis module configuration
-   │  └─ redis.service.ts                        # Redis client service
-   └─ queue/                                     # BullMQ queue setup
-      └─ queue.module.ts                         # Queue module configuration
+│  └─ dev/                                       # Development-only OTP viewer (NODE_ENV=development)
+│
+├─ health/                                       # /health, /health/ready, /health/live
+│
+└─ platform/                                     # Technical building blocks used by adapters
+   ├─ prisma/                                    # PrismaService (Prisma 7 + @prisma/adapter-pg)
+   ├─ redis/                                     # RedisService, JTI allowlist, session index
+   ├─ jwt/                                       # JWT/JWE service, JTI provider
+   └─ queue/                                     # BullMQ email queue
 ```
 
 ### Key Architecture Principles

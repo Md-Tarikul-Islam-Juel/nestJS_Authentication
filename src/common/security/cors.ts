@@ -1,6 +1,6 @@
 import {CorsOptions} from '@nestjs/common/interfaces/external/cors-options.interface';
 import {ConfigService} from '@nestjs/config';
-import {LoggerService} from '../observability/logger.service';
+import {LoggerService} from '../observability/logger/logger.service';
 
 const parseList = (value?: string | null): string[] => {
   if (!value) return [];

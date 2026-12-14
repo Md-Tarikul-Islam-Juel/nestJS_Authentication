@@ -1,5 +1,5 @@
-import type {ChangePasswordDto} from '../../interface/dto/auth-request.dto';
 
+import type { ChangePasswordInput } from '../types/auth-inputs.type';
 export class ChangePasswordCommand {
   constructor(
     public readonly userId: number,
@@ -9,7 +9,7 @@ export class ChangePasswordCommand {
     public readonly isForgetPassword: boolean = false
   ) {}
 
-  static fromDto(dto: ChangePasswordDto, userId: number, email: string, isForgetPassword: boolean): ChangePasswordCommand {
-    return new ChangePasswordCommand(userId, email, dto.oldPassword, dto.newPassword, isForgetPassword);
+  static fromInput(input: ChangePasswordInput, userId: number, email: string, isForgetPassword: boolean): ChangePasswordCommand {
+    return new ChangePasswordCommand(userId, email, input.oldPassword, input.newPassword, isForgetPassword);
   }
 }

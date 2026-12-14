@@ -1,19 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
-import type { LoggerPort } from '../../domain/repositories/logger.port';
-import type { PasswordHasherPort } from '../../domain/repositories/password-hasher.port';
+import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import { USER_REPOSITORY_PORT, LOGGER_PORT, PASSWORD_HASHER_PORT } from '../di-tokens';
-import type { ChangePasswordDto, OAuthDto, SignupDto } from '../../interface/dto/auth-request.dto';
 import type { AuthenticatedRequest, ExistingUserInterface } from '../types/auth.types';
 import { User } from '../../domain/entities/user.entity';
 import { LoginSource } from '../../domain/enums/login-source.enum';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import { UserNotVerifiedError } from '../../domain/errors/user-not-verified.error';
-import type { UserRepositoryPort } from '../../domain/repositories/user.repository.port';
+import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
 import { CommonAuthService } from './common-auth.service';
 import { Email } from '../../domain/value-objects/email.vo';
 import { Password } from '../../domain/value-objects/password.vo';
+import type { ChangePasswordInput, OAuthInput, SignupInput } from '../types/auth-inputs.type';
 
 const failedToChangePassword = AUTH_MESSAGES.FAILED_TO_CHANGE_PASSWORD;
 const oldPasswordIsRequired = AUTH_MESSAGES.OLD_PASSWORD_REQUIRED;
@@ -64,7 +64,7 @@ export class UserService {
     return this.toExistingUserInterface(user);
   }
 
-  async createUser(userData: SignupDto | OAuthDto, password: string, loginSource: LoginSource, verified: boolean): Promise<ExistingUserInterface> {
+  async createUser(userData: SignupInput | OAuthInput, password: string, loginSource: LoginSource, verified: boolean): Promise<ExistingUserInterface> {
     // Following Clean Architecture: all database queries go through repository
     const existingUser = await this.userRepository.findByEmailString(userData.email);
 
@@ -180,7 +180,7 @@ export class UserService {
     }
   }
 
-  async verifyUserAndChangePassword(user: ExistingUserInterface, changePasswordData: ChangePasswordDto, req: AuthenticatedRequest): Promise<void> {
+  async verifyUserAndChangePassword(user: ExistingUserInterface, changePasswordData: ChangePasswordInput, req: AuthenticatedRequest): Promise<void> {
     if (!user) {
       this.logger.error({
         message: `${failedToChangePassword} because user not exist`,

@@ -2,9 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
 import { LoginSource } from '../../domain/enums/login-source.enum';
-import type { JwtServicePort, TokenConfig } from '../../domain/repositories/jwt-service.port';
-import type { Tokens } from '../../interface/dto/auth-base.dto';
-import type { SigninSuccessResponseDto } from '../../interface/dto/auth-response.dto';
+import type { JwtServicePort, TokenConfig, Tokens } from '../../domain/ports/jwt-service.port';
 import { OAuthSignInCommand } from '../commands/oauth-sign-in.command';
 import { JWT_SERVICE_PORT } from '../di-tokens';
 import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
@@ -15,6 +13,8 @@ import { PasswordPolicyService } from '../services/password-policy.service';
 import { UserService } from '../services/user.service';
 import type { ExistingUserInterface } from '../types/auth.types';
 import { createTokenConfig } from './token-config.factory';
+import type { OAuthInput } from '../types/auth-inputs.type';
+import type { SignInResult } from '../types/auth-results.type';
 
 @Injectable()
 export class OAuthSignInUseCase {
@@ -35,8 +35,8 @@ export class OAuthSignInUseCase {
     this.tokenConfig = createTokenConfig(this.configService);
   }
 
-  async execute(command: OAuthSignInCommand): Promise<SigninSuccessResponseDto> {
-    const {email, loginSource, authorizerId} = command;
+  async execute(command: OAuthSignInCommand): Promise<SignInResult> {
+    const {email} = command;
 
     let existingUser = await this.userService.findUserByEmail(email);
 
@@ -45,17 +45,15 @@ export class OAuthSignInUseCase {
       const randomPassword = this.otpDomainService.generateOtp(10);
       const hashedPassword = await this.passwordService.hashPassword(randomPassword, this.saltRounds);
       
-      // Create user payload
-      const newUserPayload = {
+      const newUserPayload: OAuthInput = {
         email: command.email,
         firstName: command.firstName ?? '',
         lastName: command.lastName ?? '',
-        loginSource: command.loginSource,
         mfaEnabled: command.mfaEnabled
       };
 
       existingUser = await this.userService.createUser(
-        newUserPayload as any, // Casting to any to avoid DTO strict issues for now, or we should import SignupDto
+        newUserPayload,
         hashedPassword,
         command.loginSource as LoginSource,
         true
@@ -95,7 +93,7 @@ export class OAuthSignInUseCase {
     );
   }
 
-  private buildSigninResponse(userData: UserMapperInput, tokens: Tokens, message: string): SigninSuccessResponseDto {
+  private buildSigninResponse(userData: UserMapperInput, tokens: Tokens, message: string): SignInResult {
     return {
       success: true,
       message,

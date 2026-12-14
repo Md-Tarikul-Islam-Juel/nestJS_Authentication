@@ -3,9 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { UNIT_OF_WORK_PORT } from '../../../../common/persistence/uow/di-tokens';
 import { UnitOfWorkPort } from '../../../../common/persistence/uow/uow.port';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
-import type { JwtServicePort, TokenConfig } from '../../domain/repositories/jwt-service.port';
-import type { Tokens } from '../../interface/dto/auth-base.dto';
-import type { SigninSuccessResponseDto } from '../../interface/dto/auth-response.dto';
+import type { JwtServicePort, TokenConfig } from '../../domain/ports/jwt-service.port';
 import { VerifyOtpCommand } from '../commands/verify-otp.command';
 import { JWT_SERVICE_PORT } from '../di-tokens';
 import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
@@ -16,6 +14,8 @@ import { OtpService } from '../services/otp.service';
 import { UserService } from '../services/user.service';
 import type { ExistingUserInterface } from '../types/auth.types';
 import { createTokenConfig } from './token-config.factory';
+import type { SignInResult } from '../types/auth-results.type';
+import type { Tokens } from '../../domain/ports/jwt-service.port';
 
 @Injectable()
 export class VerifyOtpUseCase {
@@ -36,7 +36,7 @@ export class VerifyOtpUseCase {
     this.tokenConfig = createTokenConfig(this.configService);
   }
 
-  async execute(command: VerifyOtpCommand): Promise<SigninSuccessResponseDto> {
+  async execute(command: VerifyOtpCommand): Promise<SignInResult> {
     const existingUser = await this.userService.findUserByEmail(command.email);
 
     if (!existingUser) {
@@ -89,7 +89,7 @@ export class VerifyOtpUseCase {
     await this.otpService.verifyOtp(user.email, otp);
   }
 
-  private buildSigninResponse(userData: UserMapperInput, tokens: Tokens, message: string): SigninSuccessResponseDto {
+  private buildSigninResponse(userData: UserMapperInput, tokens: Tokens, message: string): SignInResult {
     return {
       success: true,
       message,

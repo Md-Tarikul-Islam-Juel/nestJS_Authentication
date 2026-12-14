@@ -1,11 +1,12 @@
-import { Injectable, Inject, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JtiAllowlistService } from '../../../../platform/redis/jti-allowlist.service';
-import { UserSessionIndexService } from '../../../../platform/redis/user-session-index.service';
-import { JtiProvider } from '../../../../platform/jwt/jti.provider';
-import { JWT_SERVICE_PORT, LOGGER_PORT } from '../di-tokens';
-import type { JwtServicePort, TokenConfig, Tokens } from '../../domain/repositories/jwt-service.port';
-import type { LoggerPort } from '../../domain/repositories/logger.port';
+import { CACHE_PORT, JTI_ALLOWLIST_PORT, JTI_GENERATOR_PORT, JWT_SERVICE_PORT, LOGGER_PORT, USER_SESSION_INDEX_PORT } from '../di-tokens';
+import type { JwtServicePort, TokenConfig, Tokens } from '../../domain/ports/jwt-service.port';
+import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { CachePort } from '../../domain/ports/cache.port';
+import type { JtiAllowlistPort } from '../../domain/ports/jti-allowlist.port';
+import type { UserSessionIndexPort } from '../../domain/ports/user-session-index.port';
+import type { JtiGeneratorPort } from '../../domain/ports/jti-generator.port';
 
 /**
  * Token Family - Tracks refresh token lineage
@@ -54,13 +55,15 @@ export class TokenRotationService {
 
     constructor(
         private readonly configService: ConfigService,
-        private readonly jtiAllowlist: JtiAllowlistService,
-        private readonly userSessionIndex: UserSessionIndexService,
-        private readonly jtiProvider: JtiProvider,
+        @Inject(JTI_ALLOWLIST_PORT) private readonly jtiAllowlist: JtiAllowlistPort,
+        @Inject(USER_SESSION_INDEX_PORT) private readonly userSessionIndex: UserSessionIndexPort,
+        @Inject(JTI_GENERATOR_PORT) private readonly jtiProvider: JtiGeneratorPort,
         @Inject(JWT_SERVICE_PORT)
         private readonly jwtService: JwtServicePort,
         @Inject(LOGGER_PORT)
         private readonly logger: LoggerPort,
+        @Inject(CACHE_PORT)
+        private readonly cache: CachePort,
     ) { }
 
     /**
@@ -247,7 +250,7 @@ export class TokenRotationService {
         };
 
         const key = this.getFamilyKey(sessionId);
-        await this.redis.set(key, JSON.stringify(family), this.FAMILY_TTL);
+        await this.cache.set(key, JSON.stringify(family), this.FAMILY_TTL);
     }
 
     /**
@@ -255,7 +258,7 @@ export class TokenRotationService {
      */
     private async getTokenFamily(sessionId: string): Promise<TokenFamily | null> {
         const key = this.getFamilyKey(sessionId);
-        const data = await this.redis.get(key);
+        const data = await this.cache.get(key);
 
         if (!data) {
             return null;
@@ -278,7 +281,7 @@ export class TokenRotationService {
         family.rotationCount += 1;
 
         const key = this.getFamilyKey(sessionId);
-        await this.redis.set(key, JSON.stringify(family), this.FAMILY_TTL);
+        await this.cache.set(key, JSON.stringify(family), this.FAMILY_TTL);
     }
 
     /**
@@ -290,7 +293,7 @@ export class TokenRotationService {
         if (family) {
             family.isRevoked = true;
             const key = this.getFamilyKey(sessionId);
-            await this.redis.set(key, JSON.stringify(family), this.FAMILY_TTL);
+            await this.cache.set(key, JSON.stringify(family), this.FAMILY_TTL);
         }
 
         // 2. Revoke session in allowlist
@@ -311,7 +314,7 @@ export class TokenRotationService {
      */
     private async storeInGracePeriod(sessionId: string, jti: string): Promise<void> {
         const key = this.getGracePeriodKey(sessionId);
-        await this.redis.set(key, jti, this.GRACE_PERIOD);
+        await this.cache.set(key, jti, this.GRACE_PERIOD);
     }
 
     /**
@@ -319,7 +322,7 @@ export class TokenRotationService {
      */
     private async checkGracePeriod(sessionId: string, jti: string): Promise<boolean> {
         const key = this.getGracePeriodKey(sessionId);
-        const gracePeriodJti = await this.redis.get(key);
+        const gracePeriodJti = await this.cache.get(key);
 
         return gracePeriodJti === jti;
     }
@@ -401,8 +404,4 @@ export class TokenRotationService {
         }
     }
 
-    // Redis service reference (inject in constructor)
-    private get redis() {
-        return this.jtiAllowlist['redis']; // Access through jtiAllowlist
-    }
 }

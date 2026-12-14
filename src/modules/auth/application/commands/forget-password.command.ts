@@ -1,9 +1,9 @@
-import type {ForgetPasswordDto} from '../../interface/dto/auth-request.dto';
 
+import type { EmailInput } from '../types/auth-inputs.type';
 export class ForgetPasswordCommand {
   constructor(public readonly email: string) {}
 
-  static fromDto(dto: ForgetPasswordDto): ForgetPasswordCommand {
-    return new ForgetPasswordCommand(dto.email);
+  static fromInput(input: EmailInput): ForgetPasswordCommand {
+    return new ForgetPasswordCommand(input.email);
   }
 }

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { LoggerModule } from '../../common/observability/logger.module';
+import { LoggerModule } from '../../common/observability/logger/logger.module';
 import { emailQueueConfig, emailQueueRegistration } from './config/email-queue.config';
 import { EmailQueueProcessor } from './processors/email-queue.processor';
 import { EmailQueueService } from './services/email-queue.service';

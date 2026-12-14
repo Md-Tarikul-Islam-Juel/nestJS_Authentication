@@ -1,19 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JtiProvider } from '../../../../platform/jwt/jti.provider';
-import { JtiAllowlistService } from '../../../../platform/redis/jti-allowlist.service';
-import { UserSessionIndexService } from '../../../../platform/redis/user-session-index.service';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import { UserNotVerifiedError } from '../../domain/errors/user-not-verified.error';
-import type { EmailServicePort } from '../../domain/repositories/email.service.port';
-import type { JwtServicePort, TokenConfig } from '../../domain/repositories/jwt-service.port';
-import type { LoggerPort } from '../../domain/repositories/logger.port';
-import type { Tokens } from '../../interface/dto/auth-base.dto';
-import type { SigninSuccessResponseDto } from '../../interface/dto/auth-response.dto';
+import type { EmailServicePort } from '../../domain/ports/email.service.port';
+import type { LoggerPort } from '../../domain/ports/logger.port';
 import { SignInCommand } from '../commands/sign-in.command';
-import { EMAIL_SERVICE_PORT, JWT_SERVICE_PORT, LOGGER_PORT } from '../di-tokens';
+import { EMAIL_SERVICE_PORT, JTI_ALLOWLIST_PORT, JTI_GENERATOR_PORT, JWT_SERVICE_PORT, LOGGER_PORT, USER_SESSION_INDEX_PORT } from '../di-tokens';
 import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
 import { CommonAuthService } from '../services/common-auth.service';
 import { LastActivityTrackService } from '../services/last-activity-track.service';
@@ -21,7 +15,12 @@ import { OtpDomainService } from '../services/otp-domain.service';
 import { OtpService } from '../services/otp.service';
 import { UserService } from '../services/user.service';
 import { createTokenConfig } from './token-config.factory';
+import type { SignInResult } from '../types/auth-results.type';
 
+import type { JtiAllowlistPort } from '../../domain/ports/jti-allowlist.port';
+import type { UserSessionIndexPort } from '../../domain/ports/user-session-index.port';
+import type { JtiGeneratorPort } from '../../domain/ports/jti-generator.port';
+import type { JwtServicePort, TokenConfig, Tokens } from '../../domain/ports/jwt-service.port';
 @Injectable()
 export class SignInUseCase {
   private readonly otpExpireTime: number;
@@ -40,15 +39,15 @@ export class SignInUseCase {
     private readonly commonAuthService: CommonAuthService,
     private readonly otpDomainService: OtpDomainService,
     private readonly lastActivityService: LastActivityTrackService,
-    private readonly jtiProvider: JtiProvider,
-    private readonly jtiAllowlist: JtiAllowlistService,
-    private readonly userSessionIndex: UserSessionIndexService
+    @Inject(JTI_GENERATOR_PORT) private readonly jtiProvider: JtiGeneratorPort,
+    @Inject(JTI_ALLOWLIST_PORT) private readonly jtiAllowlist: JtiAllowlistPort,
+    @Inject(USER_SESSION_INDEX_PORT) private readonly userSessionIndex: UserSessionIndexPort
   ) {
     this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
     this.tokenConfig = createTokenConfig(this.configService);
   }
 
-  async execute(command: SignInCommand): Promise<SigninSuccessResponseDto> {
+  async execute(command: SignInCommand): Promise<SignInResult> {
     const existingUser = await this.userService.findUserByEmail(command.email);
 
     if (!existingUser) {
@@ -123,7 +122,7 @@ export class SignInUseCase {
     return this.buildSigninResponse(sanitizeForMapper(sanitizedUserDataForResponse), tokens, AUTH_MESSAGES.SIGNIN_SUCCESSFUL);
   }
 
-  private buildSigninResponse(userData: UserMapperInput, tokens: Tokens, message: string): SigninSuccessResponseDto {
+  private buildSigninResponse(userData: UserMapperInput, tokens: Tokens, message: string): SignInResult {
     return {
       success: true,
       message,

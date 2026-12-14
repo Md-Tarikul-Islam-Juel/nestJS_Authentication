@@ -3,13 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
 import { EmailServiceError } from '../../domain/errors/email-service-error.error';
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
-import type { EmailServicePort } from '../../domain/repositories/email.service.port';
-import type { ForgetPasswordSuccessResponseDto } from '../../interface/dto/auth-response.dto';
+import type { EmailServicePort } from '../../domain/ports/email.service.port';
 import { ForgetPasswordCommand } from '../commands/forget-password.command';
 import { EMAIL_SERVICE_PORT } from '../di-tokens';
 import { OtpDomainService } from '../services/otp-domain.service';
 import { OtpService } from '../services/otp.service';
 import { UserService } from '../services/user.service';
+import type { OtpSentResult } from '../types/auth-results.type';
 
 @Injectable()
 export class ForgetPasswordUseCase {
@@ -26,7 +26,7 @@ export class ForgetPasswordUseCase {
     this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
   }
 
-  async execute(command: ForgetPasswordCommand): Promise<ForgetPasswordSuccessResponseDto> {
+  async execute(command: ForgetPasswordCommand): Promise<OtpSentResult> {
     const existingUser = await this.userService.findUserByEmail(command.email);
 
     if (!existingUser) {

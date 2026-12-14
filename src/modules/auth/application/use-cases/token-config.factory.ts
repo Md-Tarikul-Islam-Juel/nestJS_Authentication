@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import type { TokenConfig } from '../../domain/repositories/jwt-service.port';
+import type { TokenConfig } from '../../domain/ports/jwt-service.port';
 
 export function createTokenConfig(configService: ConfigService): TokenConfig {
   return {

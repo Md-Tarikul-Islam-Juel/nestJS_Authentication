@@ -1,12 +1,12 @@
-import type {SigninDto} from '../../interface/dto/auth-request.dto';
 
+import type { SignInInput } from '../types/auth-inputs.type';
 export class SignInCommand {
   constructor(
     public readonly email: string,
     public readonly password: string
   ) {}
 
-  static fromDto(dto: SigninDto): SignInCommand {
-    return new SignInCommand(dto.email, dto.password);
+  static fromInput(input: SignInInput): SignInCommand {
+    return new SignInCommand(input.email, input.password);
   }
 }

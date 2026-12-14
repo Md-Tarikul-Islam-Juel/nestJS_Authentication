@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {PlatformJwtService} from '../../../../platform/jwt/jwt.service';
-import {JwtServicePort, TokenConfig, TokenPayload, Tokens} from '../../domain/repositories/jwt-service.port';
+import {JwtServicePort, TokenConfig, TokenPayload, Tokens} from '../../domain/ports/jwt-service.port';
 
 /**
  * JWT Service Adapter

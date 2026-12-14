@@ -1,5 +1,5 @@
 import {User} from '../../domain/entities/user.entity';
-import type {SignInResponseUserDto, SignupResponseUserDto} from '../../interface/dto/auth-response.dto';
+import type { AuthUserResult } from '../types/auth-results.type';
 
 export type UserMapperInput = {
   id: number;
@@ -10,7 +10,7 @@ export type UserMapperInput = {
 };
 
 export class UserMapper {
-  static toSignInResponse(user: User | UserMapperInput): SignInResponseUserDto {
+  static toSignInResponse(user: User | UserMapperInput): AuthUserResult {
     const email = user instanceof User ? user.email.getValue() : user.email;
 
     return {
@@ -21,7 +21,7 @@ export class UserMapper {
     };
   }
 
-  static toSignupResponse(user: User | UserMapperInput): SignupResponseUserDto {
+  static toSignupResponse(user: User | UserMapperInput): AuthUserResult {
     const email = user instanceof User ? user.email.getValue() : user.email;
 
     return {

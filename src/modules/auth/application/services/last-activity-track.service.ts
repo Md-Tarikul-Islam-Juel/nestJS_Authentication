@@ -1,7 +1,7 @@
 import {Inject, Injectable} from '@nestjs/common';
 import {Cron, CronExpression} from '@nestjs/schedule';
-import type {ActivityCachePort} from '../../domain/repositories/activity-cache.port';
-import type {UserRepositoryPort} from '../../domain/repositories/user.repository.port';
+import type {ActivityCachePort} from '../../domain/ports/activity-cache.port';
+import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {ACTIVITY_CACHE_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
 
 /**

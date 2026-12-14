@@ -5,10 +5,10 @@ import { UnitOfWorkPort } from '../../../../common/persistence/uow/uow.port';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
-import type { ChangePasswordSuccessResponseDto } from '../../interface/dto/auth-response.dto';
 import { ChangePasswordCommand } from '../commands/change-password.command';
 import { PasswordPolicyService } from '../services/password-policy.service';
 import { UserService } from '../services/user.service';
+import type { ChangePasswordResult } from '../types/auth-results.type';
 
 @Injectable()
 export class ChangePasswordUseCase {
@@ -24,7 +24,7 @@ export class ChangePasswordUseCase {
     this.saltRounds = this.configService.get<number>('authConfig.bcryptSaltRounds') ?? 10;
   }
 
-  async execute(command: ChangePasswordCommand): Promise<ChangePasswordSuccessResponseDto> {
+  async execute(command: ChangePasswordCommand): Promise<ChangePasswordResult> {
     // Fetch user BEFORE transaction to validate everything first
     const existingUser = await this.userService.findUserByEmail(command.email || '');
 

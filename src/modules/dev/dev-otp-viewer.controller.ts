@@ -1,7 +1,8 @@
-import { Controller, Get, HttpStatus, Post, Res, VERSION_NEUTRAL } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Post, Res, VERSION_NEUTRAL, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Response } from 'express';
-import { DevOtpStorageService } from '../auth/infrastructure/cache/dev-otp-storage.service';
+import { DEV_OTP_VIEWER_PORT } from '../auth/application/di-tokens';
+import type { DevOtpViewerPort } from '../auth/domain/ports/dev-otp-viewer.port';
 
 /**
  * Development OTP Viewer Controller
@@ -14,7 +15,8 @@ export class DevOtpViewerController {
   private readonly isEnabled: boolean;
 
   constructor(
-    private readonly devOtpStorage: DevOtpStorageService,
+    @Inject(DEV_OTP_VIEWER_PORT)
+    private readonly devOtpStorage: DevOtpViewerPort,
     private readonly configService: ConfigService
   ) {
     const nodeEnv = this.configService.get<string>('NODE_ENV', 'development');

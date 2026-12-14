@@ -3,7 +3,7 @@ import {JwtService, JwtSignOptions} from '@nestjs/jwt';
 import * as jose from 'jose';
 import {CompactEncrypt} from 'jose';
 // Import types from domain layer (domain defines the contract)
-import type {TokenConfig, TokenPayload, Tokens} from '../../modules/auth/domain/repositories/jwt-service.port';
+import type {TokenConfig, TokenPayload, Tokens} from '../../modules/auth/domain/ports/jwt-service.port';
 
 // Re-export types for backward compatibility (platform can export domain types)
 export type {TokenConfig, TokenPayload, Tokens};

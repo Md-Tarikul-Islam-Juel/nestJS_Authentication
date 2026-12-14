@@ -1,9 +1,9 @@
-import type {ResendDto} from '../../interface/dto/auth-request.dto';
 
+import type { EmailInput } from '../types/auth-inputs.type';
 export class ResendOtpCommand {
   constructor(public readonly email: string) {}
 
-  static fromDto(dto: ResendDto): ResendOtpCommand {
-    return new ResendOtpCommand(dto.email);
+  static fromInput(input: EmailInput): ResendOtpCommand {
+    return new ResendOtpCommand(input.email);
   }
 }

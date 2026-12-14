@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as otpGenerator from 'otp-generator';
-import type { OtpGeneratorPort } from '../../domain/repositories/otp-generator.port';
+import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
 
 /**
  * OTP Generator Adapter

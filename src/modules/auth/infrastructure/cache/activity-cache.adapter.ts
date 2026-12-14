@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {RedisService} from '../../../../platform/redis/redis.service';
-import {ActivityCachePort} from '../../domain/repositories/activity-cache.port';
+import {ActivityCachePort} from '../../domain/ports/activity-cache.port';
 
 /**
  * Activity Cache Adapter

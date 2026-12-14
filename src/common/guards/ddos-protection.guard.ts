@@ -2,7 +2,7 @@ import { Injectable, CanActivate, ExecutionContext, HttpException, HttpStatus } 
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../platform/redis/redis.service';
-import { LoggerService } from '../observability/logger.service';
+import { LoggerService } from '../observability/logger/logger.service';
 
 export const SKIP_DDOS_CHECK_KEY = 'skipDdosCheck';
 

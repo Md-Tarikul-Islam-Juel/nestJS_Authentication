@@ -1,5 +1,5 @@
 import {Inject, Injectable} from '@nestjs/common';
-import type {PasswordHasherPort} from '../../domain/repositories/password-hasher.port';
+import type {PasswordHasherPort} from '../../domain/ports/password-hasher.port';
 import {PASSWORD_HASHER_PORT} from '../di-tokens';
 
 /**

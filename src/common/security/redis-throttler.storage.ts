@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { ThrottlerStorageRecord } from '@nestjs/throttler/dist/throttler-storage-record.interface';
 import Redis, { RedisOptions } from 'ioredis';
@@ -25,10 +26,13 @@ return {hits, ttl, 0, 0}
 `;
 
 export class RedisThrottlerStorage implements ThrottlerStorage {
+    private readonly logger = new Logger(RedisThrottlerStorage.name);
     private readonly redis: Redis;
 
     constructor(options: RedisOptions) {
         this.redis = new Redis(options);
+        // Log connection problems instead of emitting an unhandled 'error' event
+        this.redis.on('error', err => this.logger.error(`Throttler Redis error: ${err.message}`));
     }
 
     async increment(

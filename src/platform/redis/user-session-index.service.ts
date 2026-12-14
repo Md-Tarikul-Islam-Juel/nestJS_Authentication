@@ -10,7 +10,6 @@ export class UserSessionIndexService {
   ) { }
 
   async addSession(userId: number, sessionId: string, ttlSeconds: number): Promise<void> {
-    const key = this.userSessionsKey(userId);
     // Store as a simple append list in Redis keys pattern to avoid requiring Redis sets
     // We'll maintain existence by setting a parallel TTL key (optional)
     const memberKey = this.userSessionMemberKey(userId, sessionId);

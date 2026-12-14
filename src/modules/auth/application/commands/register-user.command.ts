@@ -1,5 +1,5 @@
-import type {SignupDto} from '../../interface/dto/auth-request.dto';
 
+import type { SignupInput } from '../types/auth-inputs.type';
 export class RegisterUserCommand {
   constructor(
     public readonly email: string,
@@ -9,7 +9,7 @@ export class RegisterUserCommand {
     public readonly mfaEnabled?: boolean
   ) {}
 
-  static fromDto(dto: SignupDto): RegisterUserCommand {
-    return new RegisterUserCommand(dto.email, dto.password, dto.firstName, dto.lastName, dto.mfaEnabled);
+  static fromInput(input: SignupInput): RegisterUserCommand {
+    return new RegisterUserCommand(input.email, input.password, input.firstName, input.lastName, input.mfaEnabled);
   }
 }

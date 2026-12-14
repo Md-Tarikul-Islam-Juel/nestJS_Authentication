@@ -3,7 +3,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job } from 'bullmq';
-import { LoggerService } from '../../../common/observability/logger.service';
+import { LoggerService } from '../../../common/observability/logger/logger.service';
 import { EMAIL_QUEUE_NAME, EmailJobData, EmailJobType } from '../types/email-queue.types';
 
 /**

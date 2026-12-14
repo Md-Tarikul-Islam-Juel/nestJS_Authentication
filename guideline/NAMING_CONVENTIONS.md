@@ -41,7 +41,7 @@ modules/
 | ------------------ | ----------------- | ---------------------------------------------------------------------------------- | --------------------------- |
 | **Domain**         | `domain/`         | `.entity.ts`, `.vo.ts`, `.service.ts`, `.event.ts`, `.repository.port.ts`          | `user.entity.ts`            |
 | **Application**    | `application/`    | `.usecase.ts`, `.dto.ts`, `.view.ts`, `.mapper.ts`, `.uow.port.ts`                 | `register-user.usecase.ts`  |
-| **Infrastructure** | `infrastructure/` | `.prisma.repository.ts`, `.prisma.mapper.ts`, `.uow.ts`, `.cache.ts`, `.outbox.ts` | `user.prisma.repository.ts` |
+| **Infrastructure** | `infrastructure/` | `.adapter.ts`, `.prisma.mapper.ts` | `user.repository.adapter.ts` |
 | **Interface**      | `interface/`      | `.controller.ts`, `.schema.ts`, `.presenter.ts`                                    | `users.controller.ts`       |
 
 ---
@@ -74,13 +74,15 @@ modules/
 
 ## 6) Infrastructure Layer Naming
 
-| Adapter Type              | File Pattern                      | Example                     |
-| ------------------------- | --------------------------------- | --------------------------- |
-| Repository Implementation | `<resource>.prisma.repository.ts` | `user.prisma.repository.ts` |
-| ORM Mapper                | `<resource>.prisma.mapper.ts`     | `user.prisma.mapper.ts`     |
-| UoW Implementation        | `prisma.uow.ts`                   | `prisma.uow.ts`             |
-| Cache Adapter             | `<resource>.cache.ts`             | `user.cache.ts`             |
-| Outbox Store              | `<resource>.outbox.ts`            | `user.outbox.ts`            |
+> In Hexagonal Architecture every infrastructure class **is** an adapter — it implements a domain port.
+> All infrastructure files end with `.adapter.ts` (ORM mappers are the only exception).
+
+| Adapter Type               | File Pattern                       | Example                      |
+| -------------------------- | ---------------------------------- | ---------------------------- |
+| Repository Adapter         | `<resource>.repository.adapter.ts` | `user.repository.adapter.ts` |
+| ORM Mapper                 | `<resource>.prisma.mapper.ts`      | `user.prisma.mapper.ts`      |
+| UoW Adapter                | `<technology>.uow.adapter.ts`      | `prisma.uow.adapter.ts`      |
+| Service / External Adapter | `<resource>[-<purpose>].adapter.ts` | `otp-cache.adapter.ts`      |
 
 ---
 

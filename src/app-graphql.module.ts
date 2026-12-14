@@ -3,7 +3,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { GraphQLModule } from '@nestjs/graphql';
 import { join } from 'path';
-import { GqlExceptionFilter } from './common/graphql/errors/gql-exception.filter';
+import { GqlExceptionFilter } from './common/filters/gql-exception.filter';
 
 @Module({
   imports: [

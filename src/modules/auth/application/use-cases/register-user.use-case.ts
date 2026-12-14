@@ -5,18 +5,19 @@ import { UnitOfWorkPort } from '../../../../common/persistence/uow/uow.port';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
 import { LoginSource } from '../../domain/enums/login-source.enum';
 import { EmailAlreadyExistsError } from '../../domain/errors/email-already-exists.error';
-import type { EmailServicePort } from '../../domain/repositories/email.service.port';
-import type { LoggerPort } from '../../domain/repositories/logger.port';
-import type { SignupSuccessResponseDto } from '../../interface/dto/auth-response.dto';
+import type { EmailServicePort } from '../../domain/ports/email.service.port';
+import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
 import { RegisterUserCommand } from '../commands/register-user.command';
-import { EMAIL_SERVICE_PORT, LOGGER_PORT } from '../di-tokens';
-import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
-import { CommonAuthService } from '../services/common-auth.service';
+import { EMAIL_SERVICE_PORT, LOGGER_PORT, USER_REPOSITORY_PORT } from '../di-tokens';
+import { UserMapper } from '../mappers/user.mapper';
 import { LastActivityTrackService } from '../services/last-activity-track.service';
 import { OtpDomainService } from '../services/otp-domain.service';
 import { OtpService } from '../services/otp.service';
 import { PasswordPolicyService } from '../services/password-policy.service';
 import { UserService } from '../services/user.service';
+import type { SignupResult } from '../types/auth-results.type';
+
 @Injectable()
 export class RegisterUserUseCase {
   private readonly saltRounds: number;
@@ -31,24 +32,25 @@ export class RegisterUserUseCase {
     private readonly passwordService: PasswordPolicyService,
     @Inject(EMAIL_SERVICE_PORT)
     private readonly emailService: EmailServicePort,
-    private readonly commonAuthService: CommonAuthService,
     private readonly otpDomainService: OtpDomainService,
     private readonly lastActivityService: LastActivityTrackService,
     @Inject(UNIT_OF_WORK_PORT)
-    private readonly uow: UnitOfWorkPort
+    private readonly uow: UnitOfWorkPort,
+    @Inject(USER_REPOSITORY_PORT)
+    private readonly userRepository: UserRepositoryPort
   ) {
     this.saltRounds = this.configService.get<number>('authConfig.bcryptSaltRounds') ?? 10;
     this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
   }
 
-  async execute(command: RegisterUserCommand): Promise<SignupSuccessResponseDto> {
+  async execute(command: RegisterUserCommand): Promise<SignupResult> {
     try {
       const existingUser = await this.userService.findUserByEmail(command.email);
 
       if (existingUser && existingUser.verified === true) {
         this.logger.error({
           message: AUTH_MESSAGES.USER_ALREADY_EXISTS,
-          details: command
+          details: {email: command.email}
         });
 
         throw new EmailAlreadyExistsError(command.email);
@@ -56,54 +58,23 @@ export class RegisterUserUseCase {
 
       const hashedPassword = await this.passwordService.hashPassword(command.password, this.saltRounds);
 
-      // Use transaction with proper scoping (DATABASE_STANDARDS.md)
-      // Note: Currently using direct Prisma client in transaction; will be refactored to use repository.withTx()
-      const createdUser = await this.uow.withTransaction(async tx => {
-        return await tx.user.upsert({
-          where: {email: command.email},
-          update: {
-            email: command.email,
-            firstName: command.firstName,
-            lastName: command.lastName,
-            loginSource: LoginSource.DEFAULT,
-            verified: false,
-            mfaEnabled: command.mfaEnabled || false,
-            deletedAt: null // Ensure user is not soft-deleted
-          },
-          create: {
-            email: command.email,
-            password: hashedPassword,
-            firstName: command.firstName,
-            lastName: command.lastName,
-            loginSource: LoginSource.DEFAULT,
-            verified: false,
-            mfaEnabled: command.mfaEnabled || false,
-            isForgetPassword: false,
-            logoutPin: '',
-            deletedAt: null // Soft delete: not deleted
-          }
-        });
-      });
+      // Transaction boundary via UoW; all persistence goes through the repository port
+      const createdUser = await this.uow.withTransaction(tx =>
+        this.userRepository.withTx(tx).upsertPendingUser({
+          email: command.email,
+          passwordHash: hashedPassword,
+          firstName: command.firstName,
+          lastName: command.lastName,
+          loginSource: LoginSource.DEFAULT,
+          mfaEnabled: command.mfaEnabled || false
+        })
+      );
 
-      await this.sendOtp(createdUser.email);
-
-      const sanitizedUserData = this.commonAuthService.removeSensitiveData(createdUser, [
-        'password',
-        'verified',
-        'isForgetPassword',
-        'mfaEnabled',
-        'failedOtpAttempts',
-        'logoutPin',
-        'authorizerId',
-        'loginSource',
-        'lastActivityAt',
-        'accountLockedUntil',
-        'updatedAt'
-      ]);
+      await this.sendOtp(createdUser.email.getValue());
 
       await this.lastActivityService.updateLastActivityInDB(createdUser.id);
 
-      const signupResponseUser = UserMapper.toSignupResponse(sanitizedUserData as UserMapperInput);
+      const signupResponseUser = UserMapper.toSignupResponse(createdUser);
 
       return {
         success: true,

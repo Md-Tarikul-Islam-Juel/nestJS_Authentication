@@ -1,5 +1,5 @@
 import {Request, Response, NextFunction} from 'express';
-import {LoggerService} from '../observability/logger.service';
+import {LoggerService} from '../observability/logger/logger.service';
 import {RedisService} from '../../platform/redis/redis.service';
 
 export interface AdaptiveRateLimiterOptions {

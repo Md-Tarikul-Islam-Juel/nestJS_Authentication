@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { TokenPayload } from '../../domain/repositories/jwt-service.port';
+import type { TokenPayload } from '../../domain/ports/jwt-service.port';
 import type { ExistingUserInterface } from '../types/auth.types';
 
 /**

@@ -3,7 +3,7 @@ import {ConfigService} from '@nestjs/config';
 import {JwtService} from '@nestjs/jwt';
 import {AuthGuard} from '@nestjs/passport';
 import * as jose from 'jose';
-import {LoggerService} from '../../observability/logger.service';
+import {LoggerService} from '../../observability/logger/logger.service';
 import {JtiAllowlistService} from '../../../platform/redis/jti-allowlist.service';
 
 /**

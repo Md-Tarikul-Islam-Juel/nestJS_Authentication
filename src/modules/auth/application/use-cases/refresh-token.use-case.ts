@@ -1,20 +1,18 @@
 import {Inject, Injectable, UnauthorizedException} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
-import type {TokenConfig} from '../../domain/repositories/jwt-service.port';
-import {JWT_SERVICE_PORT} from '../di-tokens';
+import { JTI_ALLOWLIST_PORT, JTI_GENERATOR_PORT, JWT_SERVICE_PORT } from '../di-tokens';
 import {AUTH_MESSAGES} from '../../../_shared/constants';
 import {UserNotFoundError} from '../../domain/errors/user-not-found.error';
 import {UserNotVerifiedError} from '../../domain/errors/user-not-verified.error';
-import type {JwtServicePort} from '../../domain/repositories/jwt-service.port';
 import {CommonAuthService} from '../services/common-auth.service';
 import {UserService} from '../services/user.service';
 import {createTokenConfig} from './token-config.factory';
 import {RefreshTokenCommand} from '../commands/refresh-token.command';
-import type {Tokens} from '../../interface/dto/auth-base.dto';
-import type {RefreshTokenSuccessResponseDto} from '../../interface/dto/auth-response.dto';
-import {JtiProvider} from '../../../../platform/jwt/jti.provider';
-import {JtiAllowlistService} from '../../../../platform/redis/jti-allowlist.service';
+import type { RefreshTokenResult } from '../types/auth-results.type';
 
+import type { JtiAllowlistPort } from '../../domain/ports/jti-allowlist.port';
+import type { JtiGeneratorPort } from '../../domain/ports/jti-generator.port';
+import type { JwtServicePort, TokenConfig, Tokens } from '../../domain/ports/jwt-service.port';
 @Injectable()
 export class RefreshTokenUseCase {
   private readonly tokenConfig: TokenConfig;
@@ -25,13 +23,13 @@ export class RefreshTokenUseCase {
     @Inject(JWT_SERVICE_PORT)
     private readonly jwtService: JwtServicePort,
     private readonly commonAuthService: CommonAuthService,
-    private readonly jtiProvider: JtiProvider,
-    private readonly jtiAllowlist: JtiAllowlistService
+    @Inject(JTI_GENERATOR_PORT) private readonly jtiProvider: JtiGeneratorPort,
+    @Inject(JTI_ALLOWLIST_PORT) private readonly jtiAllowlist: JtiAllowlistPort
   ) {
     this.tokenConfig = createTokenConfig(this.configService);
   }
 
-  async execute(command: RefreshTokenCommand): Promise<RefreshTokenSuccessResponseDto> {
+  async execute(command: RefreshTokenCommand): Promise<RefreshTokenResult> {
     const existingUser = await this.userService.findUserByEmail(command.email);
 
     if (!existingUser) {

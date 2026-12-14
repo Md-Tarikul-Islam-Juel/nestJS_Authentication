@@ -1,9 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { RedisService } from '../../../../platform/redis/redis.service';
-import { EMAIL_SERVICE_PORT, LOGGER_PORT } from '../di-tokens';
-import type { EmailServicePort } from '../../domain/repositories/email.service.port';
-import type { LoggerPort } from '../../domain/repositories/logger.port';
+import { CACHE_PORT, EMAIL_SERVICE_PORT, LOGGER_PORT } from '../di-tokens';
+import type { EmailServicePort } from '../../domain/ports/email.service.port';
+import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { CachePort } from '../../domain/ports/cache.port';
 
 /**
  * Login Attempt Interface
@@ -55,7 +55,7 @@ export class AnomalyDetectionService {
     private readonly MAX_ATTEMPTS_PER_WINDOW = 5;
 
     constructor(
-        private readonly redis: RedisService,
+        @Inject(CACHE_PORT) private readonly cache: CachePort,
         private readonly configService: ConfigService,
         @Inject(EMAIL_SERVICE_PORT)
         private readonly emailService: EmailServicePort,
@@ -161,7 +161,7 @@ export class AnomalyDetectionService {
      */
     private async getLoginHistory(userId: number): Promise<LoginAttempt[]> {
         const key = this.getHistoryKey(userId);
-        const history = await this.redis.lrange(key, 0, this.LOGIN_HISTORY_SIZE - 1);
+        const history = await this.cache.lrange(key, 0, this.LOGIN_HISTORY_SIZE - 1);
 
         return history.map((item) => JSON.parse(item));
     }
@@ -174,9 +174,9 @@ export class AnomalyDetectionService {
         attempt: LoginAttempt,
     ): Promise<void> {
         const key = this.getHistoryKey(userId);
-        await this.redis.lpush(key, JSON.stringify(attempt));
-        await this.redis.ltrim(key, 0, this.LOGIN_HISTORY_SIZE - 1);
-        await this.redis.expire(key, this.LOGIN_HISTORY_TTL);
+        await this.cache.lpush(key, JSON.stringify(attempt));
+        await this.cache.ltrim(key, 0, this.LOGIN_HISTORY_SIZE - 1);
+        await this.cache.expire(key, this.LOGIN_HISTORY_TTL);
     }
 
     /**
@@ -186,10 +186,10 @@ export class AnomalyDetectionService {
         userId: number,
     ): Promise<{ isViolation: boolean; count: number }> {
         const key = `velocity:${userId}`;
-        const count = await this.redis.incr(key);
+        const count = await this.cache.incr(key);
 
         if (count === 1) {
-            await this.redis.expire(key, this.VELOCITY_WINDOW);
+            await this.cache.expire(key, this.VELOCITY_WINDOW);
         }
 
         return {
@@ -318,7 +318,7 @@ export class AnomalyDetectionService {
         ip: string,
     ): Promise<{ isSuspicious: boolean; reason: string; riskScore: number }> {
         // Check if IP is in blocklist
-        const isBlocked = await this.redis.sismember('ip:blocklist', ip);
+        const isBlocked = await this.cache.sismember('ip:blocklist', ip);
         if (isBlocked) {
             return {
                 isSuspicious: true,
@@ -328,7 +328,7 @@ export class AnomalyDetectionService {
         }
 
         // Check if IP has too many failed attempts
-        const failedAttempts = await this.redis.get(`ip:failed:${ip}`);
+        const failedAttempts = await this.cache.get(`ip:failed:${ip}`);
         if (failedAttempts && parseInt(failedAttempts) > 10) {
             return {
                 isSuspicious: true,
@@ -399,14 +399,14 @@ export class AnomalyDetectionService {
      * Block an IP address
      */
     async blockIP(ip: string, reason: string, durationSeconds?: number): Promise<void> {
-        await this.redis.sadd('ip:blocklist', ip);
+        await this.cache.sadd('ip:blocklist', ip);
 
         if (durationSeconds) {
             // Temporary block
-            await this.redis.set(`ip:block:reason:${ip}`, reason, durationSeconds);
+            await this.cache.set(`ip:block:reason:${ip}`, reason, durationSeconds);
         } else {
             // Permanent block (use very long TTL: 10 years)
-            await this.redis.set(`ip:block:reason:${ip}`, reason, 315360000);
+            await this.cache.set(`ip:block:reason:${ip}`, reason, 315360000);
         }
 
         this.logger.warn({
@@ -419,8 +419,8 @@ export class AnomalyDetectionService {
      * Unblock an IP address
      */
     async unblockIP(ip: string): Promise<void> {
-        await this.redis.srem('ip:blocklist', ip);
-        await this.redis.del(`ip:block:reason:${ip}`);
+        await this.cache.srem('ip:blocklist', ip);
+        await this.cache.del(`ip:block:reason:${ip}`);
 
         this.logger.info({
             message: 'IP unblocked',
@@ -433,10 +433,10 @@ export class AnomalyDetectionService {
      */
     async recordFailedAttempt(ip: string): Promise<void> {
         const key = `ip:failed:${ip}`;
-        const count = await this.redis.incr(key);
+        const count = await this.cache.incr(key);
 
         if (count === 1) {
-            await this.redis.expire(key, 3600); // 1 hour
+            await this.cache.expire(key, 3600); // 1 hour
         }
 
         // Auto-block after 20 failed attempts
