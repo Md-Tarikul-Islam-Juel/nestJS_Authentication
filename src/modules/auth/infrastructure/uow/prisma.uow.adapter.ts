@@ -1,7 +1,8 @@
 import {Injectable} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
-import {UnitOfWorkPort} from '../../../../common/persistence/uow/uow.port';
-import {PrismaService} from '../../../../platform/prisma/prisma.service';
+import {UnitOfWorkPort} from '@common/persistence/uow/uow.port';
+import {PrismaService} from '@platform/prisma/prisma.service';
+import {withTimeout} from '@common/utils/with-timeout';
 
 /**
  * Prisma Unit of Work Implementation
@@ -40,14 +41,11 @@ export class PrismaUnitOfWork implements UnitOfWorkPort {
     // Retry logic for transient failures
     for (let attempt = 0; attempt < this.maxRetries; attempt++) {
       try {
-        return await Promise.race([
-          this.prisma.$transaction(fn, {
-            isolationLevel,
-            maxWait,
-            timeout
-          }),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Database transaction timeout after ${timeout}ms`)), timeout + 1000))
-        ]);
+        return await withTimeout(
+          this.prisma.$transaction(fn, {isolationLevel, maxWait, timeout}),
+          timeout + 1000,
+          `Database transaction timeout after ${timeout}ms`
+        );
       } catch (error) {
         lastError = error;
 

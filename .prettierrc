@@ -7,6 +7,5 @@
   "bracketSpacing": false,
   "arrowParens": "avoid",
   "trailingComma": "none",
-  "endOfLine": "lf",
-  "jsxBracketSameLine": true
+  "endOfLine": "lf"
 }

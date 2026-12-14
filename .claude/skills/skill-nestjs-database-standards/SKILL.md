@@ -1,11 +1,11 @@
 ---
 name: nestjs-database-standards
-description: Prisma 7 + PostgreSQL rules - schema, indexes, relations, soft delete, client setup, query performance, zero-downtime migrations, transactions, locking, testing. Use for schema, migration, repository or DB work.
+description: Prisma 7 + PostgreSQL rules - schema, indexes, relations, soft delete, client setup, query performance, zero-downtime migrations, transactions, locking. Use for schema, migration, repository or DB work.
 ---
 
 # Database (Prisma 7 + PostgreSQL)
 
-> Examples use placeholder names (`Account`, `order`, `cmd`) — adapt to the real module. Deep details: [reference.md](reference.md) — read it for client setup, indexing, performance, migrations, security or testing work.
+> Examples use placeholder names (`Account`, `order`, `cmd`) — adapt to the real module. Deep details: [reference.md](reference.md) — read it for client setup, indexing, performance, migrations or security work.
 
 ## Schema
 | Concern | Use | Not |

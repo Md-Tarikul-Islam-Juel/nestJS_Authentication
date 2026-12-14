@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { RedisService } from '../../../../platform/redis/redis.service';
-import { UserSessionIndexPort } from '../../domain/ports/user-session-index.port';
+import {Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {RedisService} from '@platform/redis/redis.service';
+import {UserSessionIndexPort} from '../../domain/ports/user-session-index.port';
 
 /**
  * Redis-backed index of a user's active sessions (one key per session, with TTL).

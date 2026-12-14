@@ -1,11 +1,11 @@
-import { Module, Global } from '@nestjs/common';
-import { ThrottlerModule } from '@nestjs/throttler';
-import { RedisThrottlerStorage } from './redis-throttler.storage';
-import { ConfigService } from '@nestjs/config';
-import { RedisModule } from '../../platform/redis/redis.module';
-import { IPControlService } from './ip-control.service';
-import { GeolocationService } from './geolocation.service';
-import { SSRFProtectionService } from './ssrf-protection.service';
+import {Module, Global} from '@nestjs/common';
+import {ThrottlerModule} from '@nestjs/throttler';
+import {RedisThrottlerStorage} from './redis-throttler.storage';
+import {ConfigService} from '@nestjs/config';
+import {RedisModule} from '@platform/redis/redis.module';
+import {IPControlService} from './ip-control.service';
+import {GeolocationService} from './geolocation.service';
+import {SSRFProtectionService} from './ssrf-protection.service';
 
 /**
  * Security Module
@@ -17,34 +17,26 @@ import { SSRFProtectionService } from './ssrf-protection.service';
  */
 @Global()
 @Module({
-    imports: [
-        RedisModule, // Import RedisModule to access RedisService
-        ThrottlerModule.forRootAsync({
-            inject: [ConfigService],
-            useFactory: (config: ConfigService) => ({
-                throttlers: [
-                    {
-                        name: 'default',
-                        ttl: config.get<number>('THROTTLE_TTL') || 60000, // From .env
-                        limit: config.get<number>('THROTTLE_LIMIT') || 100, // From .env
-                    },
-                ],
-                storage: new RedisThrottlerStorage({
-                    host: config.get('REDIS_HOST') || 'localhost',
-                    port: config.get('REDIS_PORT') || 6379,
-                }),
-            }),
-        }),
-    ],
-    providers: [
-        IPControlService,
-        GeolocationService,
-        SSRFProtectionService,
-    ],
-    exports: [
-        IPControlService,
-        GeolocationService,
-        SSRFProtectionService,
-    ],
+  imports: [
+    RedisModule, // Import RedisModule to access RedisService
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: config.get<number>('THROTTLE_TTL') || 60000, // From .env
+            limit: config.get<number>('THROTTLE_LIMIT') || 100 // From .env
+          }
+        ],
+        storage: new RedisThrottlerStorage({
+          host: config.get('REDIS_HOST') || 'localhost',
+          port: config.get('REDIS_PORT') || 6379
+        })
+      })
+    })
+  ],
+  providers: [IPControlService, GeolocationService, SSRFProtectionService],
+  exports: [IPControlService, GeolocationService, SSRFProtectionService]
 })
-export class SecurityModule { }
+export class SecurityModule {}

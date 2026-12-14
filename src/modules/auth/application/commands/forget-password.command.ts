@@ -1,5 +1,4 @@
-
-import type { EmailInput } from '../types/auth-inputs.type';
+import type {EmailInput} from '../types/auth-inputs.type';
 export class ForgetPasswordCommand {
   constructor(public readonly email: string) {}
 

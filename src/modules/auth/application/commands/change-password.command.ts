@@ -1,5 +1,4 @@
-
-import type { ChangePasswordInput } from '../types/auth-inputs.type';
+import type {ChangePasswordInput} from '../types/auth-inputs.type';
 export class ChangePasswordCommand {
   constructor(
     public readonly userId: number,

@@ -72,4 +72,3 @@ export class AccessTokenGuard extends AuthGuard('jwt_accessToken_guard') {
     request.user = decoded;
   }
 }
-

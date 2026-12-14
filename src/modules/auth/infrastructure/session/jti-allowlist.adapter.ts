@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { RedisService } from '../../../../platform/redis/redis.service';
-import { JtiAllowlistPort } from '../../domain/ports/jti-allowlist.port';
+import {Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {RedisService} from '@platform/redis/redis.service';
+import {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
 
 /**
  * Redis-backed refresh-token JTI allowlist (one current JTI per session).

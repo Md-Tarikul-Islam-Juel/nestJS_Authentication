@@ -1,5 +1,5 @@
-import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type { AuthUser } from '../../application/types/auth-user.type';
+import {createParamDecorator, type ExecutionContext} from '@nestjs/common';
+import type {AuthUser} from '../../application/types/auth-user.type';
 
 /**
  * Injects the authenticated user (JWT payload set by AccessTokenGuard).

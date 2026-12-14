@@ -1,5 +1,5 @@
 import {Injectable} from '@nestjs/common';
-import {PrismaService} from '../../../platform/prisma/prisma.service';
+import {PrismaService} from '@platform/prisma/prisma.service';
 import type {DatabaseHealthPort} from '../application/database-health.port';
 
 @Injectable()

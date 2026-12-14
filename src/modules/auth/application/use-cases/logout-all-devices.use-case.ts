@@ -1,11 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
-import type { JtiAllowlistPort } from '../../domain/ports/jti-allowlist.port';
-import type { UserSessionIndexPort } from '../../domain/ports/user-session-index.port';
-import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
-import { LogoutAllDevicesCommand } from '../commands/logout-all-devices.command';
-import { JTI_ALLOWLIST_PORT, USER_REPOSITORY_PORT, USER_SESSION_INDEX_PORT } from '../di-tokens';
-import type { LogoutResult } from '../types/auth-results.type';
+import {Inject, Injectable} from '@nestjs/common';
+import {UserNotFoundError} from '../../domain/errors/user-not-found.error';
+import type {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
+import type {UserSessionIndexPort} from '../../domain/ports/user-session-index.port';
+import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
+import {LogoutAllDevicesCommand} from '../commands/logout-all-devices.command';
+import {JTI_ALLOWLIST_PORT, USER_REPOSITORY_PORT, USER_SESSION_INDEX_PORT} from '../di-tokens';
+import type {LogoutResult} from '../types/auth-results.type';
 
 /**
  * Revoke every session of a user (all refresh-token JTIs in the allowlist).

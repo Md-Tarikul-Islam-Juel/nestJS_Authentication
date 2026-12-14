@@ -4,7 +4,7 @@ import {JwtService} from '@nestjs/jwt';
 import {AuthGuard} from '@nestjs/passport';
 import * as jose from 'jose';
 import type {Request} from 'express';
-import {LoggerService} from '../../../../common/observability/logger/logger.service';
+import {LoggerService} from '@common/observability/logger/logger.service';
 import {JTI_ALLOWLIST_PORT} from '../../application/di-tokens';
 import type {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
 
@@ -111,4 +111,3 @@ export class RefreshTokenGuard extends AuthGuard('jwt_refreshToken_guard') {
     request.user = decoded;
   }
 }
-

@@ -1,5 +1,5 @@
-import {VersioningOptions, VersioningType} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
+import {type VersioningOptions, VersioningType} from '@nestjs/common';
+import {type ConfigService} from '@nestjs/config';
 
 /**
  * API Versioning Configuration

@@ -1,7 +1,6 @@
 /**
  * Activity Cache Port
  * Domain layer interface for caching user activity data
- * Following Clean Architecture: application layer depends on domain abstractions
  */
 export interface ActivityCachePort {
   /**

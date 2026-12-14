@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { JtiProvider } from '../../../../platform/jwt/jti.provider';
-import { JtiGeneratorPort } from '../../domain/ports/jti-generator.port';
+import {Injectable} from '@nestjs/common';
+import {JtiProvider} from '@platform/jwt/jti.provider';
+import {JtiGeneratorPort} from '../../domain/ports/jti-generator.port';
 
 @Injectable()
 export class JtiGeneratorAdapter implements JtiGeneratorPort {

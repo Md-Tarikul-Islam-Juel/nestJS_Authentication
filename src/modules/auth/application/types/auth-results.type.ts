@@ -1,4 +1,4 @@
-import type { Tokens } from '../../domain/ports/jwt-service.port';
+import type {Tokens} from '../../domain/ports/jwt-service.port';
 
 /**
  * Application-layer result contracts.

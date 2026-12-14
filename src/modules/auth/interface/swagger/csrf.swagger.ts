@@ -1,6 +1,6 @@
-import { HttpStatus } from '@nestjs/common';
-import { ApiDocOptions } from '../../../../common/swagger/decorators';
-import { CsrfTokenResponseDto } from '../dto/response';
+import {HttpStatus} from '@nestjs/common';
+import {type ApiDocOptions} from '@common/swagger/decorators';
+import {CsrfTokenResponseDto} from '../dto/response';
 
 /**
  * OpenAPI documentation for CsrfController endpoints.

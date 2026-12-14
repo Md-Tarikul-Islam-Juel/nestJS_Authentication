@@ -1,22 +1,22 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { UNIT_OF_WORK_PORT } from '../../../../common/persistence/uow/di-tokens';
-import { UnitOfWorkPort } from '../../../../common/persistence/uow/uow.port';
-import { AUTH_MESSAGES } from '../../../_shared/constants';
-import type { JwtServicePort, TokenConfig } from '../../domain/ports/jwt-service.port';
-import { VerifyOtpCommand } from '../commands/verify-otp.command';
-import { JWT_SERVICE_PORT } from '../di-tokens';
-import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
-import { CommonAuthService } from '../services/common-auth.service';
-import { LastActivityTrackService } from '../services/last-activity-track.service';
-import { OTP_GENERATOR_PORT } from '../di-tokens';
-import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
-import { OtpService } from '../services/otp.service';
-import { UserService } from '../services/user.service';
-import type { ExistingUserInterface } from '../types/auth.types';
-import { createTokenConfig } from './token-config.factory';
-import type { SignInResult } from '../types/auth-results.type';
-import type { Tokens } from '../../domain/ports/jwt-service.port';
+import {Inject, Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {UNIT_OF_WORK_PORT} from '@common/persistence/uow/di-tokens';
+import {UnitOfWorkPort} from '@common/persistence/uow/uow.port';
+import {AUTH_MESSAGES} from '@modules/_shared/constants';
+import type {JwtServicePort, TokenConfig} from '../../domain/ports/jwt-service.port';
+import {VerifyOtpCommand} from '../commands/verify-otp.command';
+import {JWT_SERVICE_PORT} from '../di-tokens';
+import {UserMapper, UserMapperInput} from '../mappers/user.mapper';
+import {CommonAuthService} from '../services/common-auth.service';
+import {LastActivityTrackService} from '../services/last-activity-track.service';
+import {OTP_GENERATOR_PORT} from '../di-tokens';
+import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
+import {OtpService} from '../services/otp.service';
+import {UserService} from '../services/user.service';
+import type {ExistingUser} from '../types/auth.types';
+import {createTokenConfig} from './token-config.factory';
+import type {SignInResult} from '../types/auth-results.type';
+import type {Tokens} from '../../domain/ports/jwt-service.port';
 
 @Injectable()
 export class VerifyOtpUseCase {
@@ -65,28 +65,16 @@ export class VerifyOtpUseCase {
     await this.userService.updateLogoutPin(existingUser.id, newLogoutPin);
 
     // Update the user object with new logoutPin for token generation
-    const userWithLogoutPin: ExistingUserInterface & {logoutPin: string} = {...existingUser, logoutPin: newLogoutPin};
+    const userWithLogoutPin: ExistingUser & {logoutPin: string} = {...existingUser, logoutPin: newLogoutPin};
 
     const sanitizedUserDataForToken = this.commonAuthService.sanitizeForToken(userWithLogoutPin, ['password']);
-    const sanitizedUserDataForResponse = this.commonAuthService.removeSensitiveData(existingUser, [
-      'password',
-      'verified',
-      'isForgetPassword',
-      'mfaEnabled',
-      'failedOtpAttempts',
-      'accountLockedUntil',
-      'logoutPin',
-      'authorizerId',
-      'loginSource',
-      'lastActivityAt'
-    ]);
 
     await this.lastActivityService.updateLastActivityInDB(existingUser.id);
     const token: Tokens = await this.jwtService.generateTokens(sanitizedUserDataForToken, this.tokenConfig);
-    return this.buildSigninResponse(sanitizeForMapper(sanitizedUserDataForResponse), token, AUTH_MESSAGES.OTP_AUTHORIZED);
+    return this.buildSigninResponse(existingUser, token, AUTH_MESSAGES.OTP_AUTHORIZED);
   }
 
-  private async verifyUserAndOtp(user: ExistingUserInterface, otp: string): Promise<void> {
+  private async verifyUserAndOtp(user: ExistingUser, otp: string): Promise<void> {
     await this.otpService.verifyOtp(user.email, otp);
   }
 
@@ -100,13 +88,4 @@ export class VerifyOtpUseCase {
       }
     };
   }
-}
-
-function sanitizeForMapper(user: Record<string, any>): UserMapperInput {
-  return {
-    id: user.id,
-    email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName
-  };
 }

@@ -1,4 +1,4 @@
-import { registerAs } from '@nestjs/config';
+import {registerAs} from '@nestjs/config';
 
 export default registerAs('authConfig', () => ({
   bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '14', 10),

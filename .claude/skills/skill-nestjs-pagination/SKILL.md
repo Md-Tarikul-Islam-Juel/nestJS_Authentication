@@ -39,4 +39,4 @@ const nextCursor = hasNextPage ? Buffer.from(JSON.stringify({id: data.at(-1)!.id
 Invalid cursor → 400. Index `where` + `orderBy` columns. Cap offset depth (e.g. page ≤ 500) or switch to cursor.
 
 ## Checklist
-DTO extends `PaginationDto` · config with `maxLimit` · helper used · same `where` for count/page · id tie-breaker · Swagger query + response · tests: first, last, empty, out-of-range, clamped.
+DTO extends `PaginationDto` · config with `maxLimit` · helper used · same `where` for count/page · id tie-breaker · Swagger query + response.

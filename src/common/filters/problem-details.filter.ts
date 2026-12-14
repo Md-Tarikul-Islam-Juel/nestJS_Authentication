@@ -1,8 +1,8 @@
 import {ArgumentsHost, BadRequestException, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable} from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import type { Request, Response } from 'express';
-import { DomainError } from '../errors/domain-error';
-import { LoggerService } from '../observability/logger/logger.service';
+import {Prisma} from '@prisma/client';
+import type {Request, Response} from 'express';
+import {DomainError} from '../errors/domain-error';
+import {LoggerService} from '../observability/logger/logger.service';
 
 /** Request as seen by the filter; `id` is set by the request-id middleware when present. */
 type RequestWithId = Request & {id?: string};

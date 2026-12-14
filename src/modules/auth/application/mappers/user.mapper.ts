@@ -1,5 +1,5 @@
 import {User} from '../../domain/entities/user.entity';
-import type { AuthUserResult } from '../types/auth-results.type';
+import type {AuthUserResult} from '../types/auth-results.type';
 
 export type UserMapperInput = {
   id: number;

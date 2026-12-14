@@ -1,15 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { AUTH_MESSAGES } from '../../../_shared/constants';
-import { AccountLockedError } from '../../domain/errors/account-locked.error';
-import type { EmailServicePort } from '../../domain/ports/email.service.port';
-import { ResendOtpCommand } from '../commands/resend-otp.command';
-import { EMAIL_SERVICE_PORT } from '../di-tokens';
-import { OTP_GENERATOR_PORT } from '../di-tokens';
-import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
-import { OtpService } from '../services/otp.service';
-import { UserService } from '../services/user.service';
-import type { OtpSentResult } from '../types/auth-results.type';
+import {Inject, Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {AUTH_MESSAGES} from '@modules/_shared/constants';
+import {AccountLockedError} from '../../domain/errors/account-locked.error';
+import type {EmailServicePort} from '../../domain/ports/email.service.port';
+import {ResendOtpCommand} from '../commands/resend-otp.command';
+import {EMAIL_SERVICE_PORT} from '../di-tokens';
+import {OTP_GENERATOR_PORT} from '../di-tokens';
+import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
+import {OtpService} from '../services/otp.service';
+import {UserService} from '../services/user.service';
+import type {OtpSentResult} from '../types/auth-results.type';
 
 @Injectable()
 export class ResendOtpUseCase {
@@ -23,7 +23,7 @@ export class ResendOtpUseCase {
     private readonly emailService: EmailServicePort,
     @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort
   ) {
-    this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
+    this.otpExpireTime = this.configService.getOrThrow<number>('authConfig.otp.otpExpireTime');
   }
 
   async execute(command: ResendOtpCommand): Promise<OtpSentResult> {

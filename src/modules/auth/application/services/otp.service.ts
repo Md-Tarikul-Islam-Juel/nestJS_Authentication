@@ -1,19 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { AccountLockedError } from '../../domain/errors/account-locked.error';
-import { CacheError } from '../../domain/errors/cache-error.error';
-import { InvalidOtpError } from '../../domain/errors/invalid-otp.error';
-import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
-import type { LoggerPort } from '../../../../common/observability/logger/logger.port';
-import type { OtpCachePort } from '../../domain/ports/otp-cache.port';
-import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
-import { LOGGER_PORT, OTP_CACHE_PORT, USER_REPOSITORY_PORT } from '../di-tokens';
-import { CommonAuthService } from './common-auth.service';
+import {Inject, Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {AccountLockedError} from '../../domain/errors/account-locked.error';
+import {CacheError} from '../../domain/errors/cache-error.error';
+import {InvalidOtpError} from '../../domain/errors/invalid-otp.error';
+import {UserNotFoundError} from '../../domain/errors/user-not-found.error';
+import type {LoggerPort} from '@common/observability/logger/logger.port';
+import type {OtpCachePort} from '../../domain/ports/otp-cache.port';
+import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
+import {LOGGER_PORT, OTP_CACHE_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import {CommonAuthService} from './common-auth.service';
+import {DEFAULT_IO_TIMEOUT_MS, withTimeout} from '@common/utils/with-timeout';
 
 /**
  * OTP Service
  * Application layer service for OTP operations
- * Following Clean Architecture: all database queries go through repository
  */
 @Injectable()
 export class OtpService {
@@ -30,16 +30,13 @@ export class OtpService {
     private readonly configService: ConfigService,
     private readonly commonAuthService: CommonAuthService
   ) {
-    this.maxFailedAttempts = this.configService.get<number>('authConfig.otp.otpMaxFailedAttempts') ?? 5;
-    this.lockoutTime = this.configService.get<number>('authConfig.otp.otpLockoutTime') ?? 5;
+    this.maxFailedAttempts = this.configService.getOrThrow<number>('authConfig.otp.otpMaxFailedAttempts');
+    this.lockoutTime = this.configService.getOrThrow<number>('authConfig.otp.otpLockoutTime');
   }
 
   async storeOtp(email: string, otp: string, otpExpireTime: number): Promise<void> {
     try {
-      await Promise.race([
-        this.otpCache.store(email, otp, otpExpireTime * 60),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Redis timeout')), 5000))
-      ]);
+      await withTimeout(this.otpCache.store(email, otp, otpExpireTime * 60), DEFAULT_IO_TIMEOUT_MS, 'Redis timeout');
       this.logger.info({message: `OTP for ${email} stored successfully.`});
     } catch (error) {
       this.logger.error({
@@ -54,7 +51,6 @@ export class OtpService {
   }
 
   async verifyOtp(email: string, otp: string): Promise<void> {
-    // Following Clean Architecture: all database queries go through repository
     const user = await this.userRepository.findByEmailString(email);
 
     if (!user) {

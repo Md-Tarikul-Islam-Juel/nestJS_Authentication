@@ -1,16 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { AUTH_MESSAGES } from '../../../_shared/constants';
-import { EmailServiceError } from '../../domain/errors/email-service-error.error';
-import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
-import type { EmailServicePort } from '../../domain/ports/email.service.port';
-import { ForgetPasswordCommand } from '../commands/forget-password.command';
-import { EMAIL_SERVICE_PORT } from '../di-tokens';
-import { OTP_GENERATOR_PORT } from '../di-tokens';
-import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
-import { OtpService } from '../services/otp.service';
-import { UserService } from '../services/user.service';
-import type { OtpSentResult } from '../types/auth-results.type';
+import {Inject, Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {AUTH_MESSAGES} from '@modules/_shared/constants';
+import {EmailServiceError} from '../../domain/errors/email-service-error.error';
+import {UserNotFoundError} from '../../domain/errors/user-not-found.error';
+import type {EmailServicePort} from '../../domain/ports/email.service.port';
+import {ForgetPasswordCommand} from '../commands/forget-password.command';
+import {EMAIL_SERVICE_PORT} from '../di-tokens';
+import {OTP_GENERATOR_PORT} from '../di-tokens';
+import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
+import {OtpService} from '../services/otp.service';
+import {UserService} from '../services/user.service';
+import type {OtpSentResult} from '../types/auth-results.type';
 
 @Injectable()
 export class ForgetPasswordUseCase {
@@ -24,7 +24,7 @@ export class ForgetPasswordUseCase {
     private readonly emailService: EmailServicePort,
     @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort
   ) {
-    this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
+    this.otpExpireTime = this.configService.getOrThrow<number>('authConfig.otp.otpExpireTime');
   }
 
   async execute(command: ForgetPasswordCommand): Promise<OtpSentResult> {

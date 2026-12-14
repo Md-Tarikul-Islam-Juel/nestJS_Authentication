@@ -48,5 +48,3 @@ export class JtiProvider {
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 }
-
-

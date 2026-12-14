@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import {Injectable} from '@nestjs/common';
+import {ThrottlerGuard} from '@nestjs/throttler';
+import type {Request} from 'express';
+import {getClientIp} from '../security/client-ip.util';
 
 /**
  * Throttler Guard for applications behind a proxy
@@ -7,15 +9,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
  */
 @Injectable()
 export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
-    protected async getTracker(req: Record<string, any>): Promise<string> {
-        // Get real IP from proxy headers
-        const forwardedFor = req.headers['x-forwarded-for'];
-        if (forwardedFor) {
-            // x-forwarded-for can be a comma-separated list, get the first one
-            return forwardedFor.split(',')[0].trim();
-        }
-
-        // Fallback to direct IP
-        return req.ips?.length ? req.ips[0] : req.ip;
-    }
+  protected async getTracker(req: Record<string, unknown>): Promise<string> {
+    return getClientIp(req as unknown as Request);
+  }
 }

@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { RedisService } from '../../../../platform/redis/redis.service';
-import type { DevOtpViewerPort, OtpRecord } from '../../domain/ports/dev-otp-viewer.port';
+import {Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {RedisService} from '@platform/redis/redis.service';
+import type {DevOtpViewerPort, OtpRecord} from '../../domain/ports/dev-otp-viewer.port';
 
 /**
  * Development OTP Storage Service

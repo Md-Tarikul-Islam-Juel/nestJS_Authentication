@@ -1,9 +1,9 @@
-import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { RedisModule } from '../../platform/redis/redis.module';
-import { DEV_OTP_VIEWER_PORT } from '../auth/application/di-tokens';
-import { DevOtpViewerAdapter } from '../auth/infrastructure/cache/dev-otp-viewer.adapter';
-import { DevOtpViewerController } from './dev-otp-viewer.controller';
+import {Module} from '@nestjs/common';
+import {ConfigModule} from '@nestjs/config';
+import {RedisModule} from '@platform/redis/redis.module';
+import {DEV_OTP_VIEWER_PORT} from '@modules/auth/application/di-tokens';
+import {DevOtpViewerAdapter} from '@modules/auth/infrastructure/cache/dev-otp-viewer.adapter';
+import {DevOtpViewerController} from './dev-otp-viewer.controller';
 
 /**
  * Development Module

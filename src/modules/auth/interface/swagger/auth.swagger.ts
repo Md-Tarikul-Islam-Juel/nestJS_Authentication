@@ -1,14 +1,7 @@
-import { HttpStatus } from '@nestjs/common';
-import { ApiDocOptions } from '../../../../common/swagger/decorators';
-import { AUTH_ROUTES } from '../../../_shared/constants';
-import {
-  ChangePasswordDto,
-  ForgetPasswordDto,
-  ResendDto,
-  SigninDto,
-  SignupDto,
-  VerificationDto
-} from '../dto/request';
+import {HttpStatus} from '@nestjs/common';
+import {type ApiDocOptions} from '@common/swagger/decorators';
+import {AUTH_ROUTES} from '@modules/_shared/constants';
+import {ChangePasswordDto, ForgetPasswordDto, ResendDto, SigninDto, SignupDto, VerificationDto} from '../dto/request';
 import {
   ChangePasswordErrorResponseDto,
   ChangePasswordSuccessResponseDto,
@@ -36,9 +29,7 @@ export const authSwagger = {
     summary: 'Sign up user',
     body: SignupDto,
     createdResponse: {description: 'Sign up success', type: SignupSuccessResponseDto},
-    responses: [
-      {status: HttpStatus.CONFLICT, description: 'User already exist', type: SignupUserAlreadyExistResponseDto}
-    ]
+    responses: [{status: HttpStatus.CONFLICT, description: 'User already exist', type: SignupUserAlreadyExistResponseDto}]
   },
 
   signin: {
@@ -55,18 +46,14 @@ export const authSwagger = {
     summary: 'Verify OTP',
     body: VerificationDto,
     okResponse: {description: 'OTP verification success', type: SigninSuccessResponseDto},
-    responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'OTP verification failed', type: VerificationErrorResponseDto}
-    ]
+    responses: [{status: HttpStatus.UNAUTHORIZED, description: 'OTP verification failed', type: VerificationErrorResponseDto}]
   },
 
   resend: {
     summary: 'Resend OTP email',
     body: ResendDto,
     okResponse: {description: 'OTP email sent successfully', type: ResendSuccessResponseDto},
-    responses: [
-      {status: HttpStatus.BAD_REQUEST, description: 'OTP email sending failed', type: ResendErrorResponseDto}
-    ]
+    responses: [{status: HttpStatus.BAD_REQUEST, description: 'OTP email sending failed', type: ResendErrorResponseDto}]
   },
 
   forgetPassword: {
@@ -80,9 +67,7 @@ export const authSwagger = {
     `,
     body: ForgetPasswordDto,
     okResponse: {description: 'OTP email sent successfully', type: ForgetPasswordSuccessResponseDto},
-    responses: [
-      {status: HttpStatus.BAD_REQUEST, description: 'OTP email sending failed', type: ForgetPasswordErrorResponseDto}
-    ]
+    responses: [{status: HttpStatus.BAD_REQUEST, description: 'OTP email sending failed', type: ForgetPasswordErrorResponseDto}]
   },
 
   changePassword: {
@@ -114,9 +99,7 @@ export const authSwagger = {
     summary: 'Google OAuth callback',
     description: 'Handles the callback after Google authentication.',
     okResponse: {description: 'Authentication successful, returns user data and tokens'},
-    responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'Authentication failed due to invalid or expired credentials.'}
-    ]
+    responses: [{status: HttpStatus.UNAUTHORIZED, description: 'Authentication failed due to invalid or expired credentials.'}]
   },
 
   facebookAuth: {
@@ -129,9 +112,7 @@ export const authSwagger = {
     summary: 'Facebook OAuth callback',
     description: 'Handles the callback after Facebook authentication.',
     okResponse: {description: 'Authentication successful, returns user data and tokens'},
-    responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'Authentication failed due to invalid or expired credentials.'}
-    ]
+    responses: [{status: HttpStatus.UNAUTHORIZED, description: 'Authentication failed due to invalid or expired credentials.'}]
   },
 
   logout: {

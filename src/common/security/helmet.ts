@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type {RequestHandler} from 'express';
 import helmet from 'helmet';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -55,7 +55,6 @@ const permissionsPolicyHeader =
   'display-capture=(), document-domain=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), ' +
   'magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), ' +
   'screen-wake-lock=(), sync-xhr=(), usb=(), vr=(), xr-spatial-tracking=()';
-
 
 export const permissionsPolicyMiddleware: RequestHandler = (req, res, next) => {
   res.setHeader('Permissions-Policy', permissionsPolicyHeader);

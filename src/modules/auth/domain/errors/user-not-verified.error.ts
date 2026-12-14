@@ -1,5 +1,5 @@
-import {DomainError} from '../../../../common/errors/domain-error';
-import {ERROR_CODES} from '../../../../common/errors/error-codes';
+import {DomainError} from '@common/errors/domain-error';
+import {ERROR_CODES} from '@common/errors/error-codes';
 
 export class UserNotVerifiedError extends DomainError {
   constructor(email?: string) {

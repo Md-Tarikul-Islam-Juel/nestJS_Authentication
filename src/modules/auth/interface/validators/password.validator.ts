@@ -1,13 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
-import { DEFAULT_PASSWORD_RULES, PasswordPolicy, PasswordRules } from '../../domain/services/password.policy';
+import {Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface} from 'class-validator';
+import {DEFAULT_PASSWORD_RULES, PasswordPolicy, PasswordRules} from '../../domain/services/password.policy';
 
 /**
  * Password Validator (framework adapter)
  * Builds rules from config and delegates to the domain PasswordPolicy.
  */
-@ValidatorConstraint({ name: 'passwordValidation', async: false })
+@ValidatorConstraint({name: 'passwordValidation', async: false})
 @Injectable()
 export class PasswordValidator implements ValidatorConstraintInterface {
   private readonly rules: PasswordRules;

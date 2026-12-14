@@ -1,7 +1,6 @@
 /**
  * OTP Generator Port
  * Domain layer abstraction for OTP generation operations
- * Following Clean Architecture: application depends on this abstraction, not concrete implementation
  */
 export interface OtpGeneratorPort {
   /**

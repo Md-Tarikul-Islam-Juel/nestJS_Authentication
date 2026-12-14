@@ -1,8 +1,8 @@
-import { Controller, Get, HttpStatus, Post, Res, VERSION_NEUTRAL, Inject } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Response } from 'express';
-import { DEV_OTP_VIEWER_PORT } from '../auth/application/di-tokens';
-import type { DevOtpViewerPort } from '../auth/domain/ports/dev-otp-viewer.port';
+import {Controller, Get, HttpStatus, Post, Res, VERSION_NEUTRAL, Inject} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {Response} from 'express';
+import {DEV_OTP_VIEWER_PORT} from '@modules/auth/application/di-tokens';
+import type {DevOtpViewerPort} from '@modules/auth/domain/ports/dev-otp-viewer.port';
 
 /**
  * Development OTP Viewer Controller

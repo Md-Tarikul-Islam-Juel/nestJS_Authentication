@@ -1,5 +1,4 @@
-
-import type { VerifyOtpInput } from '../types/auth-inputs.type';
+import type {VerifyOtpInput} from '../types/auth-inputs.type';
 export class VerifyOtpCommand {
   constructor(
     public readonly email: string,

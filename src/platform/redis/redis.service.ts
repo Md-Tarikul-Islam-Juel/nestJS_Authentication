@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import {Injectable, Logger} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
 import Redis from 'ioredis';
+import {DEFAULT_IO_TIMEOUT_MS, withTimeout} from '@common/utils/with-timeout';
 
 @Injectable()
 export class RedisService {
@@ -93,10 +94,7 @@ export class RedisService {
   async get(key: string): Promise<string | null> {
     try {
       await this.ensureConnected();
-      return await Promise.race([
-        this.redisClient.get(key),
-        new Promise<null>((_, reject) => setTimeout(() => reject(new Error('Redis get timeout')), 5000))
-      ]);
+      return await withTimeout(this.redisClient.get(key), DEFAULT_IO_TIMEOUT_MS, 'Redis get timeout');
     } catch (error) {
       this.logger.error(`Redis get error for key ${key}: ${error instanceof Error ? error.message : String(error)}`);
       return null;
@@ -134,10 +132,7 @@ export class RedisService {
         });
       }
 
-      await Promise.race([
-        this.redisClient.set(key, value, 'EX', expireInSec),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Redis set timeout')), 5000))
-      ]);
+      await withTimeout(this.redisClient.set(key, value, 'EX', expireInSec), DEFAULT_IO_TIMEOUT_MS, 'Redis set timeout');
     } catch (error) {
       this.logger.error(`Redis set error for key ${key}: ${error instanceof Error ? error.message : String(error)}`);
       throw error;

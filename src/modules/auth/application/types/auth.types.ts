@@ -1,4 +1,4 @@
-export interface ExistingUserInterface {
+export interface ExistingUser {
   id: number;
   email: string;
   password: string;
@@ -55,8 +55,8 @@ export interface OAuthUser {
 
 /**
  * User with logout pin
- * Extends ExistingUserInterface to include logoutPin for token generation
+ * Extends ExistingUser to include logoutPin for token generation
  */
-export interface UserWithLogoutPin extends ExistingUserInterface {
+export interface UserWithLogoutPin extends ExistingUser {
   logoutPin?: string;
 }

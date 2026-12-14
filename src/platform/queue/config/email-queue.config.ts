@@ -1,6 +1,6 @@
-import { BullModule } from '@nestjs/bullmq';
-import { ConfigService } from '@nestjs/config';
-import { EMAIL_QUEUE_NAME } from '../types/email-queue.types';
+import {BullModule} from '@nestjs/bullmq';
+import {ConfigService} from '@nestjs/config';
+import {EMAIL_QUEUE_NAME} from '../types/email-queue.types';
 
 /**
  * Email Queue Configuration Factory

@@ -1,7 +1,6 @@
 /**
  * OTP Cache Port
  * Domain layer abstraction for OTP caching operations
- * Following Clean Architecture: application depends on this abstraction, not concrete implementation
  */
 export interface OtpCachePort {
   /**
@@ -25,4 +24,3 @@ export interface OtpCachePort {
    */
   delete(email: string): Promise<void>;
 }
-

@@ -1,5 +1,5 @@
 import {Injectable} from '@nestjs/common';
-import {RedisService} from '../../../../platform/redis/redis.service';
+import {RedisService} from '@platform/redis/redis.service';
 import {OtpCachePort} from '../../domain/ports/otp-cache.port';
 
 /**

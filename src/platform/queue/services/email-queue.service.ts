@@ -1,8 +1,8 @@
-import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable } from '@nestjs/common';
-import { Queue } from 'bullmq';
-import { LoggerService } from '../../../common/observability/logger/logger.service';
-import { EMAIL_QUEUE_NAME, EmailJobData, EmailJobType, OtpEmailJobData } from '../types/email-queue.types';
+import {InjectQueue} from '@nestjs/bullmq';
+import {Injectable} from '@nestjs/common';
+import {Queue} from 'bullmq';
+import {LoggerService} from '@common/observability/logger/logger.service';
+import {EMAIL_QUEUE_NAME, EmailJobData, EmailJobType, OtpEmailJobData} from '../types/email-queue.types';
 
 /**
  * Email Queue Service

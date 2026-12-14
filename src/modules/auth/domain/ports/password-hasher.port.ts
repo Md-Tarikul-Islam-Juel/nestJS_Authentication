@@ -1,7 +1,6 @@
 /**
  * Password Hasher Port
  * Domain layer abstraction for password hashing operations
- * Following Clean Architecture: application depends on this abstraction, not concrete implementation
  */
 export interface PasswordHasherPort {
   /**

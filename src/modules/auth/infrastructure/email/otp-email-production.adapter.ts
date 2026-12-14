@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { LoggerService } from '../../../../common/observability/logger/logger.service';
-import { EmailQueueService } from '../../../../platform/queue/services/email-queue.service';
-import { AUTH_MESSAGES } from '../../../_shared/constants';
-import { EmailServiceError } from '../../domain/errors/email-service-error.error';
-import { EmailServicePort } from '../../domain/ports/email.service.port';
+import {Injectable} from '@nestjs/common';
+import {LoggerService} from '@common/observability/logger/logger.service';
+import {EmailQueueService} from '@platform/queue/services/email-queue.service';
+import {AUTH_MESSAGES} from '@modules/_shared/constants';
+import {EmailServiceError} from '../../domain/errors/email-service-error.error';
+import {EmailServicePort} from '../../domain/ports/email.service.port';
 
 /**
  * Production Email Service Adapter

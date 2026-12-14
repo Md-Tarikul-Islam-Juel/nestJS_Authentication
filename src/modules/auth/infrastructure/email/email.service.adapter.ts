@@ -1,12 +1,12 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { LoggerService } from '../../../../common/observability/logger/logger.service';
-import { EmailQueueService } from '../../../../platform/queue/services/email-queue.service';
-import { AUTH_MESSAGES } from '../../../_shared/constants';
-import { EmailServiceError } from '../../domain/errors/email-service-error.error';
-import { EmailServicePort } from '../../domain/ports/email.service.port';
-import type { DevOtpViewerPort } from '../../domain/ports/dev-otp-viewer.port';
-import { DEV_OTP_VIEWER_PORT } from '../../application/di-tokens';
+import {Inject, Injectable, Optional} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {LoggerService} from '@common/observability/logger/logger.service';
+import {EmailQueueService} from '@platform/queue/services/email-queue.service';
+import {AUTH_MESSAGES} from '@modules/_shared/constants';
+import {EmailServiceError} from '../../domain/errors/email-service-error.error';
+import {EmailServicePort} from '../../domain/ports/email.service.port';
+import type {DevOtpViewerPort} from '../../domain/ports/dev-otp-viewer.port';
+import {DEV_OTP_VIEWER_PORT} from '../../application/di-tokens';
 
 /**
  * Email Service Implementation

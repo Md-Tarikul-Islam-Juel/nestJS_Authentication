@@ -1,7 +1,6 @@
 /**
  * Logger Port
  * Domain layer interface for logging operations
- * Following Clean Architecture: application layer depends on domain abstractions
  */
 export interface LoggerPort {
   /**

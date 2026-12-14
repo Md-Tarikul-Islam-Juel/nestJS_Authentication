@@ -1,5 +1,4 @@
-
-import type { SignupInput } from '../types/auth-inputs.type';
+import type {SignupInput} from '../types/auth-inputs.type';
 export class RegisterUserCommand {
   constructor(
     public readonly email: string,

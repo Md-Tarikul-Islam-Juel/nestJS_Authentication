@@ -5,7 +5,6 @@ import type {PasswordHasherPort} from '../../domain/ports/password-hasher.port';
 /**
  * Password Hasher Adapter
  * Infrastructure layer implementation of PasswordHasherPort using bcrypt
- * Following Clean Architecture: implements domain port using infrastructure technology
  */
 @Injectable()
 export class PasswordHasherAdapter implements PasswordHasherPort {

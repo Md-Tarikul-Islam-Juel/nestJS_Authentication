@@ -1,9 +1,9 @@
 import {Body, Controller, Get, Header, HttpCode, HttpStatus, Post, UseGuards, UseInterceptors} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
 import {ApiTags} from '@nestjs/swagger';
-import {ApiDoc} from '../../../../common/swagger/decorators';
-import {API_VERSIONS} from '../../../../common/version/version.constants';
-import {AUTH_ROUTES} from '../../../_shared/constants';
+import {ApiDoc} from '@common/swagger/decorators';
+import {API_VERSIONS} from '@common/version/version.constants';
+import {AUTH_ROUTES} from '@modules/_shared/constants';
 import {AuthService} from '../../application/services/auth.service';
 import type {AuthUser, OAuthUser} from '../../application/types';
 import {CurrentUser} from '../decorators/current-user.decorator';
@@ -25,7 +25,6 @@ import {authSwagger} from '../swagger/auth.swagger';
 /** Access-token payload; `isForgetPassword` is set for tokens issued by the forget-password OTP flow. */
 type PasswordResetUser = AuthUser & {isForgetPassword?: boolean};
 
-
 /**
  * Thin HTTP adapter: validate DTO, attach auth context, delegate to the application service.
  * Handlers return only the success shape. Failures are thrown as DomainErrors and rendered by the
@@ -43,14 +42,14 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   @ApiDoc(authSwagger.signup)
   signup(@Body() dto: SignupDto): Promise<SignupSuccessResponseDto> {
-    return this.authService.signup(dto);
+    return this.authService.signUp(dto);
   }
 
   @Post(AUTH_ROUTES.SIGNIN)
   @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.signin)
   signin(@Body() dto: SigninDto): Promise<SigninSuccessResponseDto> {
-    return this.authService.signin(dto);
+    return this.authService.signIn(dto);
   }
 
   // ── OTP ───────────────────────────────────────────────────────────────────
@@ -59,14 +58,14 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.verificationOtp)
   verificationOtp(@Body() dto: VerificationDto): Promise<SigninSuccessResponseDto> {
-    return this.authService.verificationOtp(dto);
+    return this.authService.verifyOtp(dto);
   }
 
   @Post(AUTH_ROUTES.RESEND_OTP)
   @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.resend)
   resend(@Body() dto: ResendDto): Promise<ResendSuccessResponseDto> {
-    return this.authService.resend(dto);
+    return this.authService.resendOtp(dto);
   }
 
   // ── Password ──────────────────────────────────────────────────────────────
@@ -116,7 +115,7 @@ export class AuthController {
   @UseGuards(AuthGuard('google'))
   @ApiDoc(authSwagger.googleAuthRedirect)
   googleAuthRedirect(@CurrentUser() oAuthUser: OAuthUser): Promise<SigninSuccessResponseDto> {
-    return this.authService.oAuthSignin(oAuthUser);
+    return this.authService.oAuthSignIn(oAuthUser);
   }
 
   @Get(AUTH_ROUTES.FACEBOOK)
@@ -128,6 +127,6 @@ export class AuthController {
   @UseGuards(AuthGuard('facebook'))
   @ApiDoc(authSwagger.facebookAuthRedirect)
   facebookAuthRedirect(@CurrentUser() oAuthUser: OAuthUser): Promise<SigninSuccessResponseDto> {
-    return this.authService.oAuthSignin(oAuthUser);
+    return this.authService.oAuthSignIn(oAuthUser);
   }
 }

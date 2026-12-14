@@ -1,6 +1,6 @@
 ---
 name: nestjs-architecture
-description: Clean Architecture layer rules, DI, module boundaries and NestJS 12 practices (scopes, config, lifecycle, events, observability, testing). Use for design decisions or "where does this go".
+description: Clean Architecture layer rules, DI, module boundaries and NestJS 12 practices (scopes, config, lifecycle, events, observability). Use for design decisions or "where does this go".
 ---
 
 # Architecture
@@ -35,7 +35,7 @@ description: Clean Architecture layer rules, DI, module boundaries and NestJS 12
 - Side effects: events in-process; must-not-lose work → BullMQ after commit or outbox; cron guarded against multi-replica runs. External calls: port + timeout + retry, never inside a transaction.
 - Observability: JSON logs with requestId, no PII; OpenTelemetry/`@nestjs/observe`; Terminus `/health/live` + `/health/ready`.
 - Runtime: Node ≥ 22.12 (ESM core), Express 5 routes (`*splat`), TypeScript 6 for `nest build`.
-- Tests: use cases with fake ports (no container); `Test.createTestingModule().overrideProvider(TOKEN)`; e2e on real DB/Redis.
+- No tests: this project has no test code. Never write `*.spec.ts`, `*.e2e-spec.ts`, test configs or test dependencies. Verify with `npx tsc --noEmit`, `npx eslint src` and `npm run build`.
 
 ## Never
 `any` without reason · Prisma/Redis/SDK in a use case · logic in controllers · `require()` for DI · `(x as any).private` access · duplicate tx/non-tx code · unregistered providers · `Scope.REQUEST` for context · `@Global()` feature modules · `forwardRef` as a design fix.

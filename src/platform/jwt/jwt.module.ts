@@ -18,4 +18,3 @@ import {JtiProvider} from './jti.provider';
   exports: [JwtModule, PassportModule, PlatformJwtService, JtiProvider]
 })
 export class PlatformJwtModule {}
-

@@ -1,7 +1,6 @@
 /**
  * Email Service Port
  * Domain layer abstraction for email operations
- * Following Clean Architecture: application depends on this abstraction, not concrete implementation
  */
 export interface EmailServicePort {
   /**

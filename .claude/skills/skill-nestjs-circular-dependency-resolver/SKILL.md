@@ -35,7 +35,7 @@ Y missing from `providers` · Y's module doesn't `export` it · Y's module not i
 Never: `Scope.REQUEST`/`TRANSIENT` as a fix · imports moved inside functions · `as any` token hacks.
 
 ## 5. Verify
-`npm run build && node dist/main` boots (also under the ESM/test runner used) · cycle tool reports 0.
+`npm run build && node dist/main` boots · cycle tool reports 0.
 
 ## 6. Prevent (CI)
 `.dependency-cruiser.cjs` forbidden rules:
@@ -45,5 +45,5 @@ Never: `Scope.REQUEST`/`TRANSIENT` as a fix · imports moved inside functions ·
 {name: 'app-not-infra', severity: 'error', from: {path: '/application/'}, to: {path: ['/infrastructure/', '/interface/', '^src/platform/']}},
 {name: 'no-cross-module-internals', severity: 'error', from: {path: '^src/modules/([^/]+)/'}, to: {path: '^src/modules/(?!$1)[^/]+/(domain|infrastructure)/'}},
 ```
-Plus ESLint `import-x/no-cycle` (`maxDepth` set) + `@typescript-eslint/consistent-type-imports`, and a boot smoke test (only catch for DI cycles).
+Plus ESLint `import-x/no-cycle` (`maxDepth` set) + `@typescript-eslint/consistent-type-imports`, and a boot check `npm run build && node dist/main` (only catch for DI cycles).
 Design: one bounded context per module · import other modules only via their exported API · barrels only at layer boundaries · entities reference other aggregates by ID · module with 10+ imports = split it.

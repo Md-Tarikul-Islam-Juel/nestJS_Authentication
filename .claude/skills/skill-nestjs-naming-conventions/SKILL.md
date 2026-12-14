@@ -13,7 +13,6 @@ description: Naming rules for files, classes, DI tokens, DB tables/columns/index
 | constants, DI tokens | SCREAMING_SNAKE | `USER_REPOSITORY_PORT = Symbol('UserRepositoryPort')` |
 | enums | PascalCase / SCREAMING values | `Role.ADMIN` |
 | module folders | plural noun | `modules/orders/` |
-| tests | `<file>.spec.ts` | `register-user.use-case.spec.ts` |
 
 ## Suffix → class
 - domain: `.entity.ts` `User` · `.vo.ts` `Email` · `.enum.ts` · `.error.ts` `UserNotFoundError` · `.port.ts` `CachePort` / `.repository.port.ts` `UserRepositoryPort`
@@ -27,4 +26,4 @@ Use case/command = `<Verb><Noun>`. Ports by capability (`CachePort`), adapters b
 ## DB / API / git
 - Prisma model PascalCase singular, `@@map("snake_plural")`; fields camelCase `@map("snake_case")`; FK `<entity>Id`; indexes `map: "idx_<table>_<cols>"`, uniques `map: "unq_<table>_<cols>"`.
 - Routes kebab-case plural (`/v1/user-profiles`); query/JSON camelCase.
-- Commits: `<type>(<scope>): <imperative>` — feat fix refactor perf test docs chore build ci.
+- Commits: `<type>(<scope>): <imperative>` — feat fix refactor perf docs chore build ci.

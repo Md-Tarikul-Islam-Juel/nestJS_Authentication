@@ -17,7 +17,7 @@ export interface PasswordRules {
   blockedPasswords: string[];
 }
 
-export type PasswordCheck = { isValid: true } | { isValid: false; error: string };
+export type PasswordCheck = {isValid: true} | {isValid: false; error: string};
 
 export const DEFAULT_PASSWORD_RULES: PasswordRules = {
   minLength: 8,
@@ -39,22 +39,22 @@ const SEQUENTIAL_PATTERN =
 export class PasswordPolicy {
   static validate(password: unknown, rules: PasswordRules = DEFAULT_PASSWORD_RULES): PasswordCheck {
     if (!password || typeof password !== 'string') {
-      return { isValid: false, error: 'Password is required' };
+      return {isValid: false, error: 'Password is required'};
     }
     if (password.length < rules.minLength) {
-      return { isValid: false, error: `Password must be at least ${rules.minLength} characters long` };
+      return {isValid: false, error: `Password must be at least ${rules.minLength} characters long`};
     }
     if (password.length > rules.maxLength) {
-      return { isValid: false, error: `Password must be at most ${rules.maxLength} characters long` };
+      return {isValid: false, error: `Password must be at most ${rules.maxLength} characters long`};
     }
     if (rules.requireLowercase && !/[a-z]/.test(password)) {
-      return { isValid: false, error: 'Password must contain at least one lowercase letter' };
+      return {isValid: false, error: 'Password must contain at least one lowercase letter'};
     }
     if (rules.requireUppercase && !/[A-Z]/.test(password)) {
-      return { isValid: false, error: 'Password must contain at least one uppercase letter' };
+      return {isValid: false, error: 'Password must contain at least one uppercase letter'};
     }
     if (rules.requireNumbers && !/\d/.test(password)) {
-      return { isValid: false, error: 'Password must contain at least one number' };
+      return {isValid: false, error: 'Password must contain at least one number'};
     }
     if (rules.requireSpecialCharacters) {
       const escaped = rules.specialCharacters.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
@@ -66,14 +66,14 @@ export class PasswordPolicy {
       }
     }
     if (rules.disallowRepeating && /(.)\1{1,}/.test(password)) {
-      return { isValid: false, error: 'Password must not contain consecutive repeating characters' };
+      return {isValid: false, error: 'Password must not contain consecutive repeating characters'};
     }
     if (rules.disallowSequential && SEQUENTIAL_PATTERN.test(password)) {
-      return { isValid: false, error: 'Password must not contain sequential characters' };
+      return {isValid: false, error: 'Password must not contain sequential characters'};
     }
     if (rules.blacklistCommon && rules.blockedPasswords.includes(password.toLowerCase())) {
-      return { isValid: false, error: 'The password provided is too common and not allowed.' };
+      return {isValid: false, error: 'The password provided is too common and not allowed.'};
     }
-    return { isValid: true };
+    return {isValid: true};
   }
 }

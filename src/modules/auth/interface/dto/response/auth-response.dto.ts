@@ -1,6 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsNumber, IsString } from 'class-validator';
-import { BaseResponseDto, Tokens, UserData } from '../auth-base.dto';
+import {ApiProperty} from '@nestjs/swagger';
+import {IsEmail, IsNotEmpty, IsNumber, IsString} from 'class-validator';
+import {BaseResponseDto, Tokens, UserData} from '../auth-base.dto';
 
 // =================================================================
 //----------------------------SIGN UP-------------------------------

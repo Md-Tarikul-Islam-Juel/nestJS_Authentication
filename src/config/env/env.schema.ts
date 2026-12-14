@@ -1,5 +1,5 @@
 import {plainToInstance, Type} from 'class-transformer';
-import {IsEnum, IsInt, IsOptional, IsString, Max, Min, ValidateIf, validateSync} from 'class-validator';
+import {IsEnum, IsInt, IsOptional, IsString, Max, Min, MinLength, ValidateIf, validateSync} from 'class-validator';
 
 type NodeEnvironment = 'development' | 'production' | 'test';
 type LogLevel = 'error' | 'warn' | 'info' | 'debug';
@@ -102,6 +102,28 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   API_VERSION_MEDIA_TYPE_KEY?: string;
+
+  // Token secrets: auth.config.ts has dev-only fallbacks that are public in the repo,
+  // so production must provide real values.
+  @ValidateIf(env => env.NODE_ENV === 'production')
+  @IsString()
+  @MinLength(32)
+  JWE_ACCESS_TOKEN_SECRET?: string;
+
+  @ValidateIf(env => env.NODE_ENV === 'production')
+  @IsString()
+  @MinLength(32)
+  JWT_ACCESS_TOKEN_SECRET?: string;
+
+  @ValidateIf(env => env.NODE_ENV === 'production')
+  @IsString()
+  @MinLength(32)
+  JWE_REFRESH_TOKEN_SECRET?: string;
+
+  @ValidateIf(env => env.NODE_ENV === 'production')
+  @IsString()
+  @MinLength(32)
+  JWT_REFRESH_TOKEN_SECRET?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {

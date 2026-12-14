@@ -1,12 +1,6 @@
-import { applyDecorators } from '@nestjs/common';
-import { HttpStatus, Type } from '@nestjs/common';
-import {
-  ApiBody,
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiResponse,
-} from '@nestjs/swagger';
+import {applyDecorators} from '@nestjs/common';
+import {type HttpStatus, type Type} from '@nestjs/common';
+import {ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiResponse} from '@nestjs/swagger';
 
 export interface ApiDocResponse {
   status: HttpStatus;
@@ -33,26 +27,26 @@ export function ApiDoc(options: ApiDocOptions): MethodDecorator {
   const decorators: MethodDecorator[] = [
     ApiOperation({
       summary: options.summary,
-      description: options.description,
-    }),
+      description: options.description
+    })
   ];
 
   if (options.body) {
-    decorators.push(ApiBody({ type: options.body }));
+    decorators.push(ApiBody({type: options.body}));
   }
 
   if (options.createdResponse) {
     decorators.push(
       ApiCreatedResponse({
         description: options.createdResponse.description,
-        type: options.createdResponse.type,
+        type: options.createdResponse.type
       })
     );
   } else if (options.okResponse) {
     decorators.push(
       ApiOkResponse({
         description: options.okResponse.description,
-        type: options.okResponse.type,
+        type: options.okResponse.type
       })
     );
   }
@@ -63,7 +57,7 @@ export function ApiDoc(options: ApiDocOptions): MethodDecorator {
         ApiResponse({
           status: response.status,
           description: response.description,
-          type: response.type,
+          type: response.type
         })
       );
     }

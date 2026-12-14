@@ -7,6 +7,7 @@
 - Strict TypeScript; Prisma only inside repository adapters.
 - Errors via global `ProblemDetailsFilter` (`/auth/*` → `{success, message}`, others → RFC 7807); domain errors extend `DomainError`.
 - Barrel exports (`index.ts`) at layer boundaries.
+- No tests: never write test files, test configs or test dependencies (no `*.spec.ts`, `*.e2e-spec.ts`, Jest). Verify via `tsc --noEmit`, eslint, `npm run build`.
 
 ## Skill Use
 - Before writing or reviewing code, invoke the 1–2 `nestjs-*` skills that match the task (e.g. endpoint → rest-api + code-structure; schema → database-standards; error → error-handling). Never load all of them.

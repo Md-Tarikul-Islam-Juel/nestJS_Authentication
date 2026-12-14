@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
-import {PrismaService} from '../../../../platform/prisma/prisma.service';
+import {PrismaService} from '@platform/prisma/prisma.service';
 import {User} from '../../domain/entities/user.entity';
 import type {PendingUserData, TransactionHandle, UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {Email} from '../../domain/value-objects/email.vo';

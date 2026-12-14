@@ -7,7 +7,7 @@
  * Email job types enum
  */
 export enum EmailJobType {
-  OTP_EMAIL = 'otp-email',
+  OTP_EMAIL = 'otp-email'
   // Future email types can be added here
   // WELCOME_EMAIL = 'welcome-email',
   // PASSWORD_RESET = 'password-reset',

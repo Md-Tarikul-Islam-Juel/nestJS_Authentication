@@ -3,12 +3,11 @@ import {Observable} from 'rxjs';
 import type {Request} from 'express';
 import {LOGGER_PORT} from '../../application/di-tokens';
 import {LastActivityTrackService} from '../../application/services/last-activity-track.service';
-import {LoggerPort} from '../../../../common/observability/logger/logger.port';
+import {LoggerPort} from '@common/observability/logger/logger.port';
 
 /**
  * Track Last Activity Interceptor
  * Intercepts HTTP/GraphQL requests and tracks user activity asynchronously
- * Following Clean Architecture: uses LoggerPort for logging
  */
 @Injectable()
 export class TrackLastActivityInterceptor implements NestInterceptor {

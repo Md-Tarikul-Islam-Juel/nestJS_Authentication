@@ -1,6 +1,6 @@
 # Database — Reference
 
-Loaded on demand from `SKILL.md`. Details for setup, performance, migrations, security and testing.
+Loaded on demand from `SKILL.md`. Details for setup, performance, migrations and security.
 
 ## Indexes
 FKs and hot `where`/`orderBy` columns · composite: tenant → equality → range/sort · partial (`WHERE deleted_at IS NULL`) incl. soft-delete-aware uniques · expression (`lower(email)`) · GIN for JSONB/full-text/trigram · never a lone low-cardinality index.
@@ -23,6 +23,5 @@ FKs and hot `where`/`orderBy` columns · composite: tenant → equality → rang
 - Expand → dual-write → batched backfill → constrain → switch reads → contract next release; each step compatible with the previous app version.
 - Big tables: `CREATE INDEX CONCURRENTLY` (own migration), constraints `NOT VALID` then `VALIDATE`, no type rewrites, `SET lock_timeout`.
 
-## Security & testing
+## Security
 Parameterized SQL only (`$queryRawUnsafe` banned) · rows → entities via mapper, never leak models · mask PII in logs · app role DML-only, separate migration role · optional RLS on tenant tables · app-level encryption for sensitive columns · encrypted backups with tested PITR.
-Repository tests hit real Postgres (Testcontainers), migrations applied, isolated per test; never mock Prisma.

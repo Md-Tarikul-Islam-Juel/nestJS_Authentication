@@ -35,4 +35,3 @@ export class LoggerAdapter implements LoggerPort {
     this.loggerService.verbose(message, context, ...args);
   }
 }
-

@@ -1,6 +1,6 @@
-import {User} from '../entities/user.entity';
-import {LoginSource} from '../enums/login-source.enum';
-import {Email} from '../value-objects/email.vo';
+import {type User} from '../entities/user.entity';
+import {type LoginSource} from '../enums/login-source.enum';
+import {type Email} from '../value-objects/email.vo';
 
 /**
  * Opaque transaction handle.

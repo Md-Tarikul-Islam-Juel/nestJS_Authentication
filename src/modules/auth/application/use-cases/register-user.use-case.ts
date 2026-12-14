@@ -1,24 +1,24 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { UNIT_OF_WORK_PORT } from '../../../../common/persistence/uow/di-tokens';
-import { UnitOfWorkPort } from '../../../../common/persistence/uow/uow.port';
-import { AUTH_MESSAGES } from '../../../_shared/constants';
-import { LoginSource } from '../../domain/enums/login-source.enum';
-import { EmailAlreadyExistsError } from '../../domain/errors/email-already-exists.error';
-import type { EmailServicePort } from '../../domain/ports/email.service.port';
-import type { LoggerPort } from '../../../../common/observability/logger/logger.port';
-import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
-import { RegisterUserCommand } from '../commands/register-user.command';
-import { EMAIL_SERVICE_PORT, LOGGER_PORT, USER_REPOSITORY_PORT } from '../di-tokens';
-import { UserMapper } from '../mappers/user.mapper';
-import { LastActivityTrackService } from '../services/last-activity-track.service';
-import { OTP_GENERATOR_PORT } from '../di-tokens';
-import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
-import { OtpService } from '../services/otp.service';
-import { PASSWORD_HASHER_PORT } from '../di-tokens';
-import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
-import { UserService } from '../services/user.service';
-import type { SignupResult } from '../types/auth-results.type';
+import {Inject, Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
+import {UNIT_OF_WORK_PORT} from '@common/persistence/uow/di-tokens';
+import {UnitOfWorkPort} from '@common/persistence/uow/uow.port';
+import {AUTH_MESSAGES} from '@modules/_shared/constants';
+import {LoginSource} from '../../domain/enums/login-source.enum';
+import {EmailAlreadyExistsError} from '../../domain/errors/email-already-exists.error';
+import type {EmailServicePort} from '../../domain/ports/email.service.port';
+import type {LoggerPort} from '@common/observability/logger/logger.port';
+import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
+import {RegisterUserCommand} from '../commands/register-user.command';
+import {EMAIL_SERVICE_PORT, LOGGER_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import {UserMapper} from '../mappers/user.mapper';
+import {LastActivityTrackService} from '../services/last-activity-track.service';
+import {OTP_GENERATOR_PORT} from '../di-tokens';
+import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
+import {OtpService} from '../services/otp.service';
+import {PASSWORD_HASHER_PORT} from '../di-tokens';
+import type {PasswordHasherPort} from '../../domain/ports/password-hasher.port';
+import {UserService} from '../services/user.service';
+import type {SignupResult} from '../types/auth-results.type';
 
 @Injectable()
 export class RegisterUserUseCase {
@@ -41,8 +41,8 @@ export class RegisterUserUseCase {
     @Inject(USER_REPOSITORY_PORT)
     private readonly userRepository: UserRepositoryPort
   ) {
-    this.saltRounds = this.configService.get<number>('authConfig.bcryptSaltRounds') ?? 10;
-    this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
+    this.saltRounds = this.configService.getOrThrow<number>('authConfig.bcryptSaltRounds');
+    this.otpExpireTime = this.configService.getOrThrow<number>('authConfig.otp.otpExpireTime');
   }
 
   async execute(command: RegisterUserCommand): Promise<SignupResult> {

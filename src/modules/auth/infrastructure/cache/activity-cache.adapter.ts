@@ -1,5 +1,5 @@
 import {Injectable} from '@nestjs/common';
-import {RedisService} from '../../../../platform/redis/redis.service';
+import {RedisService} from '@platform/redis/redis.service';
 import {ActivityCachePort} from '../../domain/ports/activity-cache.port';
 
 /**
@@ -27,5 +27,3 @@ export class ActivityCacheAdapter implements ActivityCachePort {
     return this.redis.keys(pattern);
   }
 }
-
-

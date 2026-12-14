@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import type { TokenPayload } from '../../domain/ports/jwt-service.port';
-import type { ExistingUserInterface } from '../types/auth.types';
+import {Injectable} from '@nestjs/common';
+import type {TokenPayload} from '../../domain/ports/jwt-service.port';
+import type {ExistingUser} from '../types/auth.types';
 
 /**
  * Common Auth Service
@@ -10,33 +10,13 @@ import type { ExistingUserInterface } from '../types/auth.types';
 @Injectable()
 export class CommonAuthService {
   /**
-   * Remove sensitive fields from an object
-   * @param obj - Object to sanitize
-   * @param sensitiveFields - Array of field names to remove
-   * @returns New object with sensitive fields removed (shallow copy)
-   *
-   * @example
-   * removeSensitiveData({ email: 'test@example.com', password: 'secret' }, ['password'])
-   * // Returns: { email: 'test@example.com' }
-   */
-  removeSensitiveData<T extends Record<string, any>>(obj: T, sensitiveFields: string[]): Partial<T> {
-    const filteredObj = {...obj};
-
-    sensitiveFields.forEach(field => {
-      delete filteredObj[field];
-    });
-
-    return filteredObj;
-  }
-
-  /**
    * Sanitize user data for token generation
    * Ensures required fields (id, email) are preserved while removing sensitive data
-   * @param user - User object to sanitize (ExistingUserInterface or similar)
+   * @param user - User object to sanitize (ExistingUser or similar)
    * @param sensitiveFields - Array of field names to remove
    * @returns Sanitized TokenPayload with required fields preserved
    */
-  sanitizeForToken(user: ExistingUserInterface | {id: number; email: string; [key: string]: unknown}, sensitiveFields: string[]): TokenPayload {
+  sanitizeForToken(user: ExistingUser | {id: number; email: string; [key: string]: unknown}, sensitiveFields: string[]): TokenPayload {
     const sanitized = {...user};
 
     sensitiveFields.forEach(field => {

@@ -19,8 +19,8 @@ import {RegisterUserUseCase} from '../use-cases/register-user.use-case';
 import {ResendOtpUseCase} from '../use-cases/resend-otp.use-case';
 import {SignInUseCase} from '../use-cases/sign-in.use-case';
 import {VerifyOtpUseCase} from '../use-cases/verify-otp.use-case';
-import type { ChangePasswordInput, EmailInput, SignInInput, SignupInput, VerifyOtpInput } from '../types/auth-inputs.type';
-import type { ChangePasswordResult, LogoutResult, OtpSentResult, RefreshTokenResult, SignInResult, SignupResult } from '../types/auth-results.type';
+import type {ChangePasswordInput, EmailInput, SignInInput, SignupInput, VerifyOtpInput} from '../types/auth-inputs.type';
+import type {ChangePasswordResult, LogoutResult, OtpSentResult, RefreshTokenResult, SignInResult, SignupResult} from '../types/auth-results.type';
 
 @Injectable()
 export class AuthService {
@@ -36,22 +36,22 @@ export class AuthService {
     private readonly logoutAllDevicesUseCase: LogoutAllDevicesUseCase
   ) {}
 
-  async signup(signupData: SignupInput): Promise<SignupResult> {
+  async signUp(signupData: SignupInput): Promise<SignupResult> {
     const command = RegisterUserCommand.fromInput(signupData);
     return this.registerUserUseCase.execute(command);
   }
 
-  async signin(signinData: SignInInput): Promise<SignInResult> {
+  async signIn(signinData: SignInInput): Promise<SignInResult> {
     const command = SignInCommand.fromInput(signinData);
     return this.signInUseCase.execute(command);
   }
 
-  async verificationOtp(verificationData: VerifyOtpInput): Promise<SignInResult> {
+  async verifyOtp(verificationData: VerifyOtpInput): Promise<SignInResult> {
     const command = VerifyOtpCommand.fromInput(verificationData);
     return this.verifyOtpUseCase.execute(command);
   }
 
-  async resend(resendData: EmailInput): Promise<OtpSentResult> {
+  async resendOtp(resendData: EmailInput): Promise<OtpSentResult> {
     const command = ResendOtpCommand.fromInput(resendData);
     return this.resendOtpUseCase.execute(command);
   }
@@ -75,7 +75,7 @@ export class AuthService {
     return this.logoutAllDevicesUseCase.execute(LogoutAllDevicesCommand.forUser(user.id));
   }
 
-  async oAuthSignin(oAuthUser: OAuthUser): Promise<SignInResult> {
+  async oAuthSignIn(oAuthUser: OAuthUser): Promise<SignInResult> {
     const command = OAuthSignInCommand.fromUser(oAuthUser);
     return this.oAuthSignInUseCase.execute(command);
   }

@@ -1,29 +1,22 @@
-import {
-  Injectable,
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  SetMetadata,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
-import { Request } from 'express';
+import {Injectable, CanActivate, ExecutionContext, ForbiddenException, SetMetadata, UnauthorizedException} from '@nestjs/common';
+import {Reflector} from '@nestjs/core';
+import {Request} from 'express';
 import * as crypto from 'crypto';
-import { RedisService } from '../../platform/redis/redis.service';
+import {RedisService} from '@platform/redis/redis.service';
 
 /**
  * CSRF Guard - Protects against Cross-Site Request Forgery attacks
- * 
+ *
  * Implementation:
  * 1. Double Submit Cookie Pattern
  * 2. Token stored in Redis with session binding
  * 3. Validates token from header matches session token
- * 
+ *
  * Usage:
  * @UseGuards(CsrfGuard)
  * @Post('change-password')
  * async changePassword() { ... }
- * 
+ *
  * To skip CSRF for specific endpoints:
  * @SkipCsrf()
  * @Post('webhook')
@@ -42,15 +35,12 @@ export class CsrfGuard implements CanActivate {
 
   constructor(
     private readonly reflector: Reflector,
-    private readonly redis: RedisService,
+    private readonly redis: RedisService
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // Check if CSRF should be skipped for this endpoint
-    const skipCsrf = this.reflector.get<boolean>(
-      SKIP_CSRF_KEY,
-      context.getHandler(),
-    );
+    const skipCsrf = this.reflector.get<boolean>(SKIP_CSRF_KEY, context.getHandler());
 
     if (skipCsrf) {
       return true;

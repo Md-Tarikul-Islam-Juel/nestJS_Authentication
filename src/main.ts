@@ -3,14 +3,14 @@ import {NestFactory} from '@nestjs/core';
 import {DocumentBuilder, SwaggerModule} from '@nestjs/swagger';
 import {useContainer} from 'class-validator';
 import {AppModule} from './app.module';
-import {ProblemDetailsFilter} from './common/filters/problem-details.filter';
-import {GlobalValidationPipe} from './common/pipes/validation.pipe';
-import {createVersioningConfig, createVersioningOptions} from './common/version/versioning.config';
-import {LoggerService} from './common/observability/logger/logger.service';
-import {createCorsOptions} from './common/security/cors';
-import {securityHeadersMiddleware} from './common/security/helmet';
-import {createAdaptiveRateLimiter} from './common/security/rate-limiter';
-import {RedisService} from './platform/redis/redis.service';
+import {ProblemDetailsFilter} from '@common/filters/problem-details.filter';
+import {GlobalValidationPipe} from '@common/pipes/validation.pipe';
+import {createVersioningConfig, createVersioningOptions} from '@common/version/versioning.config';
+import {LoggerService} from '@common/observability/logger/logger.service';
+import {createCorsOptions} from '@common/security/cors';
+import {securityHeadersMiddleware} from '@common/security/helmet';
+import {createAdaptiveRateLimiter} from '@common/security/rate-limiter';
+import {RedisService} from '@platform/redis/redis.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {abortOnError: false});
@@ -80,4 +80,4 @@ async function bootstrap() {
   logger.info(`Application is running on: http://localhost:${port}`, 'bootstrap()');
 }
 
-bootstrap();
+void bootstrap();

@@ -1,11 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import * as otpGenerator from 'otp-generator';
-import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
+import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
 
 /**
  * OTP Generator Adapter
  * Infrastructure layer implementation of OtpGeneratorPort using otp-generator library
- * Following Clean Architecture: implements domain port using infrastructure technology
  */
 @Injectable()
 export class OtpGeneratorAdapter implements OtpGeneratorPort {

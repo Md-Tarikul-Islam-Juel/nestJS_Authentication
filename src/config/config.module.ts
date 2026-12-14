@@ -1,8 +1,8 @@
-import { Global, Module } from '@nestjs/common';
-import { ConfigModule as NestConfigModule } from '@nestjs/config';
-import { existsSync } from 'fs';
+import {Global, Module} from '@nestjs/common';
+import {ConfigModule as NestConfigModule} from '@nestjs/config';
+import {existsSync} from 'fs';
 import authConfig from './auth.config';
-import { validateEnv } from './env/env.schema';
+import {validateEnv} from './env/env.schema';
 import queueConfig from './queue.config';
 
 const DEFAULT_ENV = 'development';

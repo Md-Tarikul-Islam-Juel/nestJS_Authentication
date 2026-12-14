@@ -141,7 +141,7 @@ src/
 │  │  │  ├─ value-objects/                       # email.vo.ts, password.vo.ts
 │  │  │  ├─ enums/login-source.enum.ts
 │  │  │  ├─ errors/*.error.ts                    # extend DomainError
-│  │  │  ├─ services/password.policy.ts          # Pure rules (+ .spec.ts), rules passed in
+│  │  │  ├─ services/password.policy.ts          # Pure rules, rules passed in
 │  │  │  └─ ports/*.port.ts                      # user.repository (+TransactionHandle), email.service,
 │  │  │                                          # otp-cache, activity-cache, otp-generator, password-hasher,
 │  │  │                                          # jwt-service, jti-allowlist, jti-generator,
@@ -161,7 +161,7 @@ src/
 │  │  │  ├─ prisma/                              # user.repository.adapter.ts, user.prisma.mapper.ts
 │  │  │  ├─ uow/prisma.uow.adapter.ts
 │  │  │  ├─ cache/                               # otp-cache, activity-cache, dev-otp-viewer (Redis)
-│  │  │  ├─ session/                             # jti-allowlist (+ .spec.ts), jti-generator,
+│  │  │  ├─ session/                             # jti-allowlist, jti-generator,
 │  │  │  │                                       # user-session-index (Redis logic lives HERE)
 │  │  │  ├─ email/                               # email.service, otp-email-dev, otp-email-production
 │  │  │  ├─ jwt/jwt.adapter.ts
@@ -190,8 +190,6 @@ src/
    ├─ jwt/                                       # JWT/JWE service, JTI provider
    └─ queue/                                     # BullMQ email queue
 
-test/                                            # e2e: *.e2e-spec.ts (jest-e2e.json)
-src/**/*.spec.ts                                 # unit tests, co-located
 ```
 
 ### Key Architecture Principles

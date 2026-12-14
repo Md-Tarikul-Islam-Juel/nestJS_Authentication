@@ -1,4 +1,4 @@
-import {ValidationPipe as NestValidationPipe, ValidationPipeOptions} from '@nestjs/common';
+import {ValidationPipe as NestValidationPipe, type ValidationPipeOptions} from '@nestjs/common';
 
 export const validationPipeOptions: ValidationPipeOptions = {
   whitelist: true,

@@ -1,7 +1,7 @@
 import {Controller, Get, HttpCode, HttpStatus, Post, UseGuards} from '@nestjs/common';
 import {ApiBearerAuth, ApiTags} from '@nestjs/swagger';
-import {CSRF_TOKEN_TTL_SECONDS, CsrfGuard} from '../../../../common/guards/csrf.guard';
-import {ApiDoc} from '../../../../common/swagger/decorators';
+import {CSRF_TOKEN_TTL_SECONDS, CsrfGuard} from '@common/guards/csrf.guard';
+import {ApiDoc} from '@common/swagger/decorators';
 import type {AuthUser} from '../../application/types';
 import {CurrentUser} from '../decorators/current-user.decorator';
 import {AccessTokenGuard} from '../guards/access-token.guard';

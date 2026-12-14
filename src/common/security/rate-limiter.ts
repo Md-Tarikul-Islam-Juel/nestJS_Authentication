@@ -1,6 +1,6 @@
-import {Request, Response, NextFunction} from 'express';
-import {LoggerService} from '../observability/logger/logger.service';
-import {RedisService} from '../../platform/redis/redis.service';
+import {type Request, type Response, type NextFunction} from 'express';
+import {type LoggerService} from '../observability/logger/logger.service';
+import {type RedisService} from '@platform/redis/redis.service';
 
 export interface AdaptiveRateLimiterOptions {
   keyPrefix: string;
@@ -23,9 +23,7 @@ const DEFAULT_WINDOW_SECONDS = Math.ceil(DEFAULT_RATE_LIMITER_OPTIONS.windowMs /
 
 function defaultIdentifierExtractor(req: Request): string[] {
   const identifiers: string[] = [];
-  const forwardedIp = Array.isArray(req.headers['x-forwarded-for'])
-    ? req.headers['x-forwarded-for'][0]
-    : req.headers['x-forwarded-for'];
+  const forwardedIp = Array.isArray(req.headers['x-forwarded-for']) ? req.headers['x-forwarded-for'][0] : req.headers['x-forwarded-for'];
   const ip = forwardedIp?.split(',')[0]?.trim() || req.ip || req.socket.remoteAddress || 'unknown';
   identifiers.push(`ip:${ip}`);
 

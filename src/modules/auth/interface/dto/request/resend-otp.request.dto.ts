@@ -1,3 +1,3 @@
-import { EmailDto } from '../auth-base.dto';
+import {EmailDto} from '../auth-base.dto';
 
 export class ResendDto extends EmailDto {}
