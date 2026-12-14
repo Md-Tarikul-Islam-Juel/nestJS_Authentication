@@ -1,17 +1,16 @@
 import {ExecutionContext, Injectable, UnauthorizedException} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
-import {GqlExecutionContext} from '@nestjs/graphql';
 import {JwtService} from '@nestjs/jwt';
 import {AuthGuard} from '@nestjs/passport';
 import * as jose from 'jose';
 
 /**
  * Access Token Strategy
- * Cross-cutting auth guard for HTTP and GraphQL
+ * Auth guard for HTTP routes (public: exported via modules/auth/index.ts)
  * Supports both plain JWT and JWE-encrypted JWT tokens
  */
 @Injectable()
-export class AccessTokenStrategy extends AuthGuard('jwt_accessToken_guard') {
+export class AccessTokenGuard extends AuthGuard('jwt_accessToken_guard') {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService
@@ -43,13 +42,7 @@ export class AccessTokenStrategy extends AuthGuard('jwt_accessToken_guard') {
   }
 
   public getRequest(context: ExecutionContext): any {
-    const contextType = context.getType<'http' | 'graphql'>();
-    if (contextType === 'http') {
-      return context.switchToHttp().getRequest();
-    } else if (contextType === 'graphql') {
-      const ctx = GqlExecutionContext.create(context);
-      return ctx.getContext().req;
-    }
+    return context.switchToHttp().getRequest();
   }
 
   private extractTokenFromHeader(request: any): string | null {

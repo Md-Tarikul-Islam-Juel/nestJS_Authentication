@@ -3,8 +3,6 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { AccessTokenStrategy } from '../../common/auth/strategies/access-token.strategy';
-import { RefreshTokenStrategy } from '../../common/auth/strategies/refresh-token.strategy';
 import { LoggerModule } from '../../common/observability/logger/logger.module';
 import { LoggerService } from '../../common/observability/logger/logger.service';
 import { UNIT_OF_WORK_PORT } from '../../common/persistence/uow/di-tokens';
@@ -15,13 +13,11 @@ import { EmailQueueService } from '../../platform/queue/services/email-queue.ser
 import { RedisModule } from '../../platform/redis/redis.module';
 import {
   ACTIVITY_CACHE_PORT,
-  CACHE_PORT,
   DEV_OTP_VIEWER_PORT,
   EMAIL_SERVICE_PORT,
   JTI_ALLOWLIST_PORT,
   JTI_GENERATOR_PORT,
   JWT_SERVICE_PORT,
-  LOGGER_PORT,
   OTP_CACHE_PORT,
   OTP_GENERATOR_PORT,
   PASSWORD_HASHER_PORT,
@@ -33,10 +29,7 @@ import { AuthService } from './application/services/auth.service';
 import { CommonAuthService } from './application/services/common-auth.service';
 import { LastActivityTrackService } from './application/services/last-activity-track.service';
 import { LogoutService } from './application/services/logout.service';
-import { OtpDomainService } from './application/services/otp-domain.service';
 import { OtpService } from './application/services/otp.service';
-import { PasswordPolicyService } from './application/services/password-policy.service';
-import { PasswordValidationService } from './application/services/password-validation.service';
 import { UserService } from './application/services/user.service';
 import { ChangePasswordUseCase } from './application/use-cases/change-password.use-case';
 import { ForgetPasswordUseCase } from './application/use-cases/forget-password.use-case';
@@ -49,13 +42,11 @@ import { VerifyOtpUseCase } from './application/use-cases/verify-otp.use-case';
 import { ActivityCacheAdapter } from './infrastructure/cache/activity-cache.adapter';
 import { DevOtpViewerAdapter } from './infrastructure/cache/dev-otp-viewer.adapter';
 import { OtpCacheAdapter } from './infrastructure/cache/otp-cache.adapter';
-import { RedisCacheAdapter } from './infrastructure/cache/redis-cache.adapter';
 import { EmailServiceMockAdapter } from './infrastructure/email/otp-email-dev.adapter';
 import { EmailServiceProductionAdapter } from './infrastructure/email/otp-email-production.adapter';
 import { JwtServiceAdapter } from './infrastructure/jwt/jwt.adapter';
 import { FacebookStrategy } from './infrastructure/oauth/facebook.adapter';
 import { GoogleStrategy } from './infrastructure/oauth/google.adapter';
-import { LoggerAdapter } from './infrastructure/observability/logger.adapter';
 import { OtpGeneratorAdapter } from './infrastructure/otp/otp-generator.adapter';
 import { PasswordHasherAdapter } from './infrastructure/password/password-hasher.adapter';
 import { UserRepositoryAdapter } from './infrastructure/prisma/user.repository.adapter';
@@ -64,6 +55,8 @@ import { JtiGeneratorAdapter } from './infrastructure/session/jti-generator.adap
 import { UserSessionIndexAdapter } from './infrastructure/session/user-session-index.adapter';
 import { PrismaUnitOfWork } from './infrastructure/uow/prisma.uow.adapter';
 import { AuthController } from './interface/controllers/auth.controller';
+import { AccessTokenGuard } from './interface/guards/access-token.guard';
+import { RefreshTokenGuard } from './interface/guards/refresh-token.guard';
 import { TrackLastActivityInterceptor } from './interface/interceptors/track-last-activity.interceptor';
 import { PasswordValidator } from './interface/validators/password.validator';
 
@@ -92,9 +85,9 @@ import { PasswordValidator } from './interface/validators/password.validator';
   ],
   controllers: [AuthController],
   providers: [
-    // Strategies
-    AccessTokenStrategy,
-    RefreshTokenStrategy,
+    // Guards & OAuth strategies
+    AccessTokenGuard,
+    RefreshTokenGuard,
     GoogleStrategy,
     FacebookStrategy,
     // Application Layer
@@ -102,10 +95,7 @@ import { PasswordValidator } from './interface/validators/password.validator';
     CommonAuthService,
     LastActivityTrackService,
     LogoutService,
-    OtpDomainService,
     OtpService,
-    PasswordPolicyService,
-    PasswordValidationService,
     UserService,
     // Application Use Cases
     RegisterUserUseCase,
@@ -158,11 +148,6 @@ import { PasswordValidator } from './interface/validators/password.validator';
     },
     JwtServiceAdapter,
     {
-      provide: LOGGER_PORT,
-      useClass: LoggerAdapter
-    },
-    LoggerAdapter,
-    {
       provide: PASSWORD_HASHER_PORT,
       useClass: PasswordHasherAdapter
     },
@@ -190,10 +175,6 @@ import { PasswordValidator } from './interface/validators/password.validator';
       provide: USER_SESSION_INDEX_PORT,
       useClass: UserSessionIndexAdapter
     },
-    {
-      provide: CACHE_PORT,
-      useClass: RedisCacheAdapter
-    },
     // Validators
     PasswordValidator,
     // Interceptors
@@ -202,6 +183,7 @@ import { PasswordValidator } from './interface/validators/password.validator';
       useClass: TrackLastActivityInterceptor
     }
   ],
-  exports: [AuthService, LastActivityTrackService]
+  // Public surface — keep in sync with ./index.ts
+  exports: [AuthService, LastActivityTrackService, AccessTokenGuard, PlatformJwtModule]
 })
 export class AuthModule {}

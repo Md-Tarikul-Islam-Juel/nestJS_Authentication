@@ -1,9 +1,8 @@
 import {CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor} from '@nestjs/common';
-import {GqlExecutionContext} from '@nestjs/graphql';
 import {Observable} from 'rxjs';
 import {LOGGER_PORT} from '../../application/di-tokens';
 import {LastActivityTrackService} from '../../application/services/last-activity-track.service';
-import {LoggerPort} from '../../domain/ports/logger.port';
+import {LoggerPort} from '../../../../common/observability/logger/logger.port';
 
 /**
  * Track Last Activity Interceptor
@@ -30,20 +29,14 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
   }
 
   /**
-   * Extract user ID from HTTP or GraphQL context
+   * Extract user ID from HTTP context
    */
   private extractUserId(context: ExecutionContext): number | null {
-    const contextType = context.getType<'http' | 'graphql'>();
+    const contextType = context.getType();
 
     try {
       if (contextType === 'http') {
         const request = context.switchToHttp().getRequest();
-        return this.getUserIdFromRequest(request);
-      }
-
-      if (contextType === 'graphql') {
-        const gqlContext = GqlExecutionContext.create(context);
-        const request = gqlContext.getContext().req;
         return this.getUserIdFromRequest(request);
       }
     } catch (error) {

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AUTH_MESSAGES } from '../../../_shared/constants';
-import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { LoggerPort } from '../../../../common/observability/logger/logger.port';
 import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import { USER_REPOSITORY_PORT, LOGGER_PORT, PASSWORD_HASHER_PORT } from '../di-tokens';
 import type { AuthenticatedRequest, ExistingUserInterface } from '../types/auth.types';

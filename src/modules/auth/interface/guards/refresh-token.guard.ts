@@ -1,23 +1,24 @@
-import {ExecutionContext, Injectable, UnauthorizedException} from '@nestjs/common';
+import {ExecutionContext, Inject, Injectable, UnauthorizedException} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {JwtService} from '@nestjs/jwt';
 import {AuthGuard} from '@nestjs/passport';
 import * as jose from 'jose';
-import {LoggerService} from '../../observability/logger/logger.service';
-import {JtiAllowlistService} from '../../../platform/redis/jti-allowlist.service';
+import {LoggerService} from '../../../../common/observability/logger/logger.service';
+import {JTI_ALLOWLIST_PORT} from '../../application/di-tokens';
+import type {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
 
 /**
  * Refresh Token Strategy
- * Cross-cutting auth guard with logout pin validation
+ * Refresh-token guard: verifies JWT/JWE and the session JTI allowlist
  * Supports both plain JWT and JWE-encrypted JWT tokens
  */
 @Injectable()
-export class RefreshTokenStrategy extends AuthGuard('jwt_refreshToken_guard') {
+export class RefreshTokenGuard extends AuthGuard('jwt_refreshToken_guard') {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
-    private readonly jtiAllowlist: JtiAllowlistService
+    @Inject(JTI_ALLOWLIST_PORT) private readonly jtiAllowlist: JtiAllowlistPort
   ) {
     super();
   }

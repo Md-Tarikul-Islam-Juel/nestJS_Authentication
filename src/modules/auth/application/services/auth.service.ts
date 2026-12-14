@@ -7,7 +7,8 @@ import {RegisterUserCommand} from '../commands/register-user.command';
 import {ResendOtpCommand} from '../commands/resend-otp.command';
 import {SignInCommand} from '../commands/sign-in.command';
 import {VerifyOtpCommand} from '../commands/verify-otp.command';
-import type {AuthenticatedRequest, OAuthUser} from '../types/auth.types';
+import type {OAuthUser} from '../types/auth.types';
+import type {AuthUser} from '../types/auth-user.type';
 import {ChangePasswordUseCase} from '../use-cases/change-password.use-case';
 import {ForgetPasswordUseCase} from '../use-cases/forget-password.use-case';
 import {OAuthSignInUseCase} from '../use-cases/oauth-sign-in.use-case';
@@ -57,20 +58,13 @@ export class AuthService {
     return this.forgetPasswordUseCase.execute(command);
   }
 
-  async changePassword(
-    changePasswordData: ChangePasswordInput & {userId: number; email: string; isForgetPassword: boolean}
-  ): Promise<ChangePasswordResult> {
-    const command = ChangePasswordCommand.fromInput(
-      changePasswordData,
-      changePasswordData.userId,
-      changePasswordData.email,
-      changePasswordData.isForgetPassword
-    );
+  async changePassword(input: ChangePasswordInput, user: AuthUser, isForgetPassword: boolean): Promise<ChangePasswordResult> {
+    const command = ChangePasswordCommand.fromInput(input, user.id, user.email, isForgetPassword);
     return this.changePasswordUseCase.execute(command);
   }
 
-  async refreshToken(req: AuthenticatedRequest): Promise<RefreshTokenResult> {
-    const command = RefreshTokenCommand.fromRequest(req.user);
+  async refreshToken(user: AuthUser): Promise<RefreshTokenResult> {
+    const command = RefreshTokenCommand.fromRequest(user);
     return this.refreshTokenUseCase.execute(command);
   }
 

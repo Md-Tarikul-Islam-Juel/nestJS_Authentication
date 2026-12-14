@@ -6,15 +6,17 @@ import { AUTH_MESSAGES } from '../../../_shared/constants';
 import { LoginSource } from '../../domain/enums/login-source.enum';
 import { EmailAlreadyExistsError } from '../../domain/errors/email-already-exists.error';
 import type { EmailServicePort } from '../../domain/ports/email.service.port';
-import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { LoggerPort } from '../../../../common/observability/logger/logger.port';
 import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
 import { RegisterUserCommand } from '../commands/register-user.command';
 import { EMAIL_SERVICE_PORT, LOGGER_PORT, USER_REPOSITORY_PORT } from '../di-tokens';
 import { UserMapper } from '../mappers/user.mapper';
 import { LastActivityTrackService } from '../services/last-activity-track.service';
-import { OtpDomainService } from '../services/otp-domain.service';
+import { OTP_GENERATOR_PORT } from '../di-tokens';
+import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
 import { OtpService } from '../services/otp.service';
-import { PasswordPolicyService } from '../services/password-policy.service';
+import { PASSWORD_HASHER_PORT } from '../di-tokens';
+import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import { UserService } from '../services/user.service';
 import type { SignupResult } from '../types/auth-results.type';
 
@@ -29,10 +31,10 @@ export class RegisterUserUseCase {
     private readonly logger: LoggerPort,
     private readonly userService: UserService,
     private readonly otpService: OtpService,
-    private readonly passwordService: PasswordPolicyService,
+    @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
     @Inject(EMAIL_SERVICE_PORT)
     private readonly emailService: EmailServicePort,
-    private readonly otpDomainService: OtpDomainService,
+    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort,
     private readonly lastActivityService: LastActivityTrackService,
     @Inject(UNIT_OF_WORK_PORT)
     private readonly uow: UnitOfWorkPort,
@@ -56,7 +58,7 @@ export class RegisterUserUseCase {
         throw new EmailAlreadyExistsError(command.email);
       }
 
-      const hashedPassword = await this.passwordService.hashPassword(command.password, this.saltRounds);
+      const hashedPassword = await this.passwordHasher.hash(command.password, this.saltRounds);
 
       // Transaction boundary via UoW; all persistence goes through the repository port
       const createdUser = await this.uow.withTransaction(tx =>
@@ -105,7 +107,7 @@ export class RegisterUserUseCase {
 
   private async sendOtp(email: string): Promise<void> {
     try {
-      const otp = this.otpDomainService.generateOtp(6);
+      const otp = this.otpGenerator.generate(6);
 
       // Try to store OTP - if it fails, log but don't block registration
       // User can resend OTP later

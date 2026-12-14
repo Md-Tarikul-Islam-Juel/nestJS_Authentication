@@ -5,7 +5,8 @@ import { AccountLockedError } from '../../domain/errors/account-locked.error';
 import type { EmailServicePort } from '../../domain/ports/email.service.port';
 import { ResendOtpCommand } from '../commands/resend-otp.command';
 import { EMAIL_SERVICE_PORT } from '../di-tokens';
-import { OtpDomainService } from '../services/otp-domain.service';
+import { OTP_GENERATOR_PORT } from '../di-tokens';
+import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
 import { OtpService } from '../services/otp.service';
 import { UserService } from '../services/user.service';
 import type { OtpSentResult } from '../types/auth-results.type';
@@ -20,7 +21,7 @@ export class ResendOtpUseCase {
     private readonly otpService: OtpService,
     @Inject(EMAIL_SERVICE_PORT)
     private readonly emailService: EmailServicePort,
-    private readonly otpDomainService: OtpDomainService
+    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort
   ) {
     this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
   }
@@ -37,7 +38,7 @@ export class ResendOtpUseCase {
   }
 
   private async sendOtp(email: string): Promise<OtpSentResult> {
-    const otp = this.otpDomainService.generateOtp(6);
+    const otp = this.otpGenerator.generate(6);
     await this.otpService.storeOtp(email, otp, this.otpExpireTime);
     await this.emailService.sendOtpEmail(email, otp, this.otpExpireTime);
 

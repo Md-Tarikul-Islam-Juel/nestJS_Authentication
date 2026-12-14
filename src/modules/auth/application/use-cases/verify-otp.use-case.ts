@@ -9,7 +9,8 @@ import { JWT_SERVICE_PORT } from '../di-tokens';
 import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
 import { CommonAuthService } from '../services/common-auth.service';
 import { LastActivityTrackService } from '../services/last-activity-track.service';
-import { OtpDomainService } from '../services/otp-domain.service';
+import { OTP_GENERATOR_PORT } from '../di-tokens';
+import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
 import { OtpService } from '../services/otp.service';
 import { UserService } from '../services/user.service';
 import type { ExistingUserInterface } from '../types/auth.types';
@@ -29,7 +30,7 @@ export class VerifyOtpUseCase {
     private readonly jwtService: JwtServicePort,
     private readonly commonAuthService: CommonAuthService,
     private readonly lastActivityService: LastActivityTrackService,
-    private readonly otpDomainService: OtpDomainService,
+    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort,
     @Inject(UNIT_OF_WORK_PORT)
     private readonly uow: UnitOfWorkPort
   ) {
@@ -60,7 +61,7 @@ export class VerifyOtpUseCase {
     await this.otpService.deleteOtp(command.email);
 
     // Generate and update logoutPin for token validation
-    const newLogoutPin = this.otpDomainService.generateOtp(6);
+    const newLogoutPin = this.otpGenerator.generate(6);
     await this.userService.updateLogoutPin(existingUser.id, newLogoutPin);
 
     // Update the user object with new logoutPin for token generation

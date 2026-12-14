@@ -6,7 +6,8 @@ import { AUTH_MESSAGES } from '../../../_shared/constants';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import { ChangePasswordCommand } from '../commands/change-password.command';
-import { PasswordPolicyService } from '../services/password-policy.service';
+import { PASSWORD_HASHER_PORT } from '../di-tokens';
+import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import { UserService } from '../services/user.service';
 import type { ChangePasswordResult } from '../types/auth-results.type';
 
@@ -17,7 +18,7 @@ export class ChangePasswordUseCase {
   constructor(
     private readonly configService: ConfigService,
     private readonly userService: UserService,
-    private readonly passwordService: PasswordPolicyService,
+    @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
     @Inject(UNIT_OF_WORK_PORT)
     private readonly uow: UnitOfWorkPort
   ) {
@@ -55,7 +56,7 @@ export class ChangePasswordUseCase {
       );
 
       // Verify new password is different from current password (hashed comparison)
-      const isNewPasswordSameAsCurrent = await this.passwordService.comparePassword(command.newPassword, existingUser.password);
+      const isNewPasswordSameAsCurrent = await this.passwordHasher.compare(command.newPassword, existingUser.password);
       if (isNewPasswordSameAsCurrent) {
         throw new InvalidCredentialsError();
       }
@@ -70,7 +71,7 @@ export class ChangePasswordUseCase {
       );
 
       // For forget password, also verify new password is different from current password
-      const isNewPasswordSameAsCurrent = await this.passwordService.comparePassword(command.newPassword, existingUser.password);
+      const isNewPasswordSameAsCurrent = await this.passwordHasher.compare(command.newPassword, existingUser.password);
       if (isNewPasswordSameAsCurrent) {
         throw new InvalidCredentialsError();
       }
@@ -79,7 +80,7 @@ export class ChangePasswordUseCase {
     // Only enter transaction AFTER all validations pass
     return await this.uow.withTransaction(async tx => {
       // Hash and update the password
-      const hashedPassword = await this.passwordService.hashPassword(command.newPassword, this.saltRounds);
+      const hashedPassword = await this.passwordHasher.hash(command.newPassword, this.saltRounds);
       await tx.user.update({
         where: {
           id: command.userId,

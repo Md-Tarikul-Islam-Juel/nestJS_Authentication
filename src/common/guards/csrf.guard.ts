@@ -30,12 +30,14 @@ import { RedisService } from '../../platform/redis/redis.service';
  */
 
 export const SKIP_CSRF_KEY = 'skip_csrf';
+/** CSRF token lifetime in seconds (1 hour). */
+export const CSRF_TOKEN_TTL_SECONDS = 3600;
 export const SkipCsrf = () => Reflector.prototype.constructor(SKIP_CSRF_KEY, true);
 
 @Injectable()
 export class CsrfGuard implements CanActivate {
   private readonly TOKEN_HEADER = 'x-csrf-token';
-  private readonly TOKEN_EXPIRY = 3600; // 1 hour
+  private readonly TOKEN_EXPIRY = CSRF_TOKEN_TTL_SECONDS;
 
   constructor(
     private readonly reflector: Reflector,
@@ -61,7 +63,7 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
-    // Extract user ID from JWT token (set by AccessTokenStrategy)
+    // Extract user ID from JWT token (set by AccessTokenGuard)
     const userId = (request as any).user?.id;
     if (!userId) {
       throw new UnauthorizedException('User not authenticated');

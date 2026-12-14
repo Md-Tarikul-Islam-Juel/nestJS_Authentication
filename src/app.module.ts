@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-// import {AppGraphqlModule} from './app-graphql.module'; // Commented out - no GraphQL resolvers defined
 import { AppHttpModule } from './app-http.module';
 import { DDoSProtectionGuard } from './common/guards/ddos-protection.guard';
 import { GeolocationGuard } from './common/guards/geolocation.guard';
@@ -11,7 +10,7 @@ import { VersionDeprecationInterceptor } from './common/interceptors/version-dep
 import { LoggerModule } from './common/observability/logger/logger.module';
 import { SecurityModule } from './common/security/security.module';
 import { ConfigModule } from './config/config.module';
-import { HealthModule } from './health/health.module';
+import { HealthModule } from './modules/health/health.module';
 import { DevModule } from './modules/dev/dev.module';
 import { PrismaModule } from './platform/prisma/prisma.module';
 import { RedisModule } from './platform/redis/redis.module';

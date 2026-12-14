@@ -5,13 +5,14 @@ import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import { UserNotVerifiedError } from '../../domain/errors/user-not-verified.error';
 import type { EmailServicePort } from '../../domain/ports/email.service.port';
-import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { LoggerPort } from '../../../../common/observability/logger/logger.port';
 import { SignInCommand } from '../commands/sign-in.command';
 import { EMAIL_SERVICE_PORT, JTI_ALLOWLIST_PORT, JTI_GENERATOR_PORT, JWT_SERVICE_PORT, LOGGER_PORT, USER_SESSION_INDEX_PORT } from '../di-tokens';
 import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
 import { CommonAuthService } from '../services/common-auth.service';
 import { LastActivityTrackService } from '../services/last-activity-track.service';
-import { OtpDomainService } from '../services/otp-domain.service';
+import { OTP_GENERATOR_PORT } from '../di-tokens';
+import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
 import { OtpService } from '../services/otp.service';
 import { UserService } from '../services/user.service';
 import { createTokenConfig } from './token-config.factory';
@@ -37,7 +38,7 @@ export class SignInUseCase {
     @Inject(EMAIL_SERVICE_PORT)
     private readonly emailService: EmailServicePort,
     private readonly commonAuthService: CommonAuthService,
-    private readonly otpDomainService: OtpDomainService,
+    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort,
     private readonly lastActivityService: LastActivityTrackService,
     @Inject(JTI_GENERATOR_PORT) private readonly jtiProvider: JtiGeneratorPort,
     @Inject(JTI_ALLOWLIST_PORT) private readonly jtiAllowlist: JtiAllowlistPort,
@@ -76,7 +77,7 @@ export class SignInUseCase {
     await this.userService.updateForgotPasswordStatus(existingUser.email, false);
 
     if (existingUser.mfaEnabled) {
-      const otp = this.otpDomainService.generateOtp(6);
+      const otp = this.otpGenerator.generate(6);
       const otpExpireTime = this.otpExpireTime || 5;
       await this.otpService.storeOtp(existingUser.email, otp, otpExpireTime);
       await this.emailService.sendOtpEmail(existingUser.email, otp, otpExpireTime);

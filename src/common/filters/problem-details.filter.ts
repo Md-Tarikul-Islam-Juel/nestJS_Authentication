@@ -11,7 +11,6 @@ import {
     NotFoundException,
     UnauthorizedException
 } from '@nestjs/common';
-import { GqlArgumentsHost } from '@nestjs/graphql';
 import { Prisma } from '@prisma/client';
 import { Request } from 'express';
 import { DomainError } from '../errors/domain-error';
@@ -26,22 +25,12 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const contextType = host.getType();
     const isHttp = contextType === 'http';
 
-    // Only create GQL host if it's actually a GraphQL request
     let response: any;
     let request: Request;
 
     try {
-      // Try to determine if it's GraphQL by attempting to create GqlArgumentsHost
-      try {
-        const gqlHost = GqlArgumentsHost.create(host);
-        const context = gqlHost.getContext();
-        response = context?.res || host.switchToHttp().getResponse();
-        request = context?.req || host.switchToHttp().getRequest();
-      } catch {
-        // Not a GraphQL request, use HTTP context directly
-        response = host.switchToHttp().getResponse();
-        request = host.switchToHttp().getRequest();
-      }
+      response = host.switchToHttp().getResponse();
+      request = host.switchToHttp().getRequest();
 
       // Validate response exists
       if (!response) {

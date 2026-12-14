@@ -1,4 +1,3 @@
-import { Field, Int, ObjectType } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 
@@ -47,42 +46,33 @@ export class BaseResponseDto {
   message!: string;
 }
 
-@ObjectType()
 export class Tokens {
   @ApiProperty({
     description: 'Access token',
     example: 'eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...'
   })
-  @Field()
   accessToken!: string;
 
   @ApiProperty({
     description: 'Refresh token',
     example: 'eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...'
   })
-  @Field()
   refreshToken!: string;
 }
 
-@ObjectType()
 export class UserData {
   @ApiProperty({description: 'User ID', example: 1})
-  @Field(() => Int)
   id!: number;
 
   @ApiProperty({description: 'User email', example: 'user@example.com'})
-  @Field()
   email!: string;
 
   @ApiProperty({description: 'User first name', example: 'John'})
-  @Field()
   firstName!: string;
 
   @ApiProperty({description: 'User last name', example: 'Doe'})
-  @Field()
   lastName!: string;
 
   @ApiProperty({description: 'Account creation timestamp', example: '2025-10-31T13:55:58.802Z', required: false})
-  @Field({nullable: true})
   createdAt?: Date;
 }

@@ -4,7 +4,7 @@ import { AccountLockedError } from '../../domain/errors/account-locked.error';
 import { CacheError } from '../../domain/errors/cache-error.error';
 import { InvalidOtpError } from '../../domain/errors/invalid-otp.error';
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
-import type { LoggerPort } from '../../domain/ports/logger.port';
+import type { LoggerPort } from '../../../../common/observability/logger/logger.port';
 import type { OtpCachePort } from '../../domain/ports/otp-cache.port';
 import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
 import { LOGGER_PORT, OTP_CACHE_PORT, USER_REPOSITORY_PORT } from '../di-tokens';

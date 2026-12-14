@@ -1,6 +1,6 @@
 import {Controller, Get} from '@nestjs/common';
 import {ApiOperation, ApiResponse, ApiTags} from '@nestjs/swagger';
-import {PrismaService} from '../platform/prisma/prisma.service';
+import {PrismaService} from '../../platform/prisma/prisma.service';
 
 @ApiTags('Health')
 @Controller('health')

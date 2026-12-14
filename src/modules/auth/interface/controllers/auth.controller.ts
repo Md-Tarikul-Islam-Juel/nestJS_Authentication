@@ -1,16 +1,14 @@
-import {Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UnauthorizedException, UseGuards, UseInterceptors} from '@nestjs/common';
+import {Body, Controller, Get, Header, HttpCode, HttpStatus, Post, UseGuards, UseInterceptors} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
 import {ApiTags} from '@nestjs/swagger';
-import {Request} from 'express';
-import {AccessTokenStrategy} from '../../../../common/auth/strategies/access-token.strategy';
-import {RefreshTokenStrategy} from '../../../../common/auth/strategies/refresh-token.strategy';
 import {ApiDoc} from '../../../../common/swagger/decorators';
 import {API_VERSIONS} from '../../../../common/version/version.constants';
 import {AUTH_ROUTES} from '../../../_shared/constants';
 import {AuthService} from '../../application/services/auth.service';
 import {LogoutService} from '../../application/services/logout.service';
-import type {TokenPayload} from '../../domain/ports/jwt-service.port';
-import {ChangePasswordDto, ForgetPasswordDto, ResendDto, SigninDto, SignupDto, VerificationDto} from '../dto/request/auth-request.dto';
+import type {AuthUser, OAuthUser} from '../../application/types';
+import {CurrentUser} from '../decorators/current-user.decorator';
+import {ChangePasswordDto, ForgetPasswordDto, ResendDto, SigninDto, SignupDto, VerificationDto} from '../dto/request';
 import {
   ChangePasswordErrorResponseDto,
   ChangePasswordSuccessResponseDto,
@@ -26,15 +24,24 @@ import {
   SignupSuccessResponseDto,
   SignupUserAlreadyExistResponseDto,
   VerificationErrorResponseDto
-} from '../dto/response/auth-response.dto';
+} from '../dto/response';
+import {AccessTokenGuard} from '../guards/access-token.guard';
+import {RefreshTokenGuard} from '../guards/refresh-token.guard';
 import {TrackLastActivityInterceptor} from '../interceptors/track-last-activity.interceptor';
 import {authSwagger} from '../swagger/auth.swagger';
 
+/** Access-token payload; `isForgetPassword` is set for tokens issued by the forget-password OTP flow. */
+type PasswordResetUser = AuthUser & {isForgetPassword?: boolean};
+
+type SigninResponse = SigninSuccessResponseDto | SigninUnauthorizedResponseDto | SigninUserUnverifiedResponseDto;
+type ChangePasswordResponse = ChangePasswordSuccessResponseDto | ChangePasswordErrorResponseDto | ChangePasswordUnverifiedResponseDto;
+
+/**
+ * Thin HTTP adapter: validate DTO, attach auth context, delegate to the application service.
+ * No business logic and no try/catch here; errors are formatted by the global ProblemDetailsFilter.
+ */
 @ApiTags('Auth')
-@Controller({
-  path: AUTH_ROUTES.BASE,
-  version: [API_VERSIONS.V1, API_VERSIONS.V2]
-})
+@Controller({path: AUTH_ROUTES.BASE, version: [API_VERSIONS.V1, API_VERSIONS.V2]})
 @UseInterceptors(TrackLastActivityInterceptor)
 export class AuthController {
   constructor(
@@ -42,137 +49,98 @@ export class AuthController {
     private readonly logoutService: LogoutService
   ) {}
 
-  @HttpCode(HttpStatus.CREATED)
+  // ── Registration & sign-in ────────────────────────────────────────────────
+
   @Post(AUTH_ROUTES.SIGNUP)
+  @HttpCode(HttpStatus.CREATED)
   @ApiDoc(authSwagger.signup)
-  async signup(@Body() signupData: SignupDto): Promise<SignupSuccessResponseDto | SignupUserAlreadyExistResponseDto> {
-    return this.authService.signup(signupData);
+  signup(@Body() dto: SignupDto): Promise<SignupSuccessResponseDto | SignupUserAlreadyExistResponseDto> {
+    return this.authService.signup(dto);
   }
 
-  @HttpCode(HttpStatus.OK)
   @Post(AUTH_ROUTES.SIGNIN)
+  @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.signin)
-  async signin(@Body() signinData: SigninDto): Promise<SigninSuccessResponseDto | SigninUnauthorizedResponseDto | SigninUserUnverifiedResponseDto> {
-    return await this.authService.signin(signinData);
+  signin(@Body() dto: SigninDto): Promise<SigninResponse> {
+    return this.authService.signin(dto);
   }
 
-  @HttpCode(HttpStatus.OK)
+  // ── OTP ───────────────────────────────────────────────────────────────────
+
   @Post(AUTH_ROUTES.VERIFY_OTP)
+  @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.verificationOtp)
-  async verificationOtp(@Body() verificationData: VerificationDto): Promise<SigninSuccessResponseDto | VerificationErrorResponseDto> {
-    return await this.authService.verificationOtp(verificationData);
+  verificationOtp(@Body() dto: VerificationDto): Promise<SigninSuccessResponseDto | VerificationErrorResponseDto> {
+    return this.authService.verificationOtp(dto);
   }
 
-  @HttpCode(HttpStatus.OK)
   @Post(AUTH_ROUTES.RESEND_OTP)
+  @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.resend)
-  async resend(@Body() resendData: ResendDto): Promise<ResendSuccessResponseDto | ResendErrorResponseDto> {
-    return await this.authService.resend(resendData);
+  resend(@Body() dto: ResendDto): Promise<ResendSuccessResponseDto | ResendErrorResponseDto> {
+    return this.authService.resend(dto);
   }
 
-  @HttpCode(HttpStatus.OK)
+  // ── Password ──────────────────────────────────────────────────────────────
+
   @Post(AUTH_ROUTES.FORGET_PASSWORD)
+  @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.forgetPassword)
-  async forgetPassword(@Body() forgetPasswordData: ForgetPasswordDto): Promise<ForgetPasswordSuccessResponseDto | ForgetPasswordErrorResponseDto> {
-    return await this.authService.forgetPassword(forgetPasswordData);
+  forgetPassword(@Body() dto: ForgetPasswordDto): Promise<ForgetPasswordSuccessResponseDto | ForgetPasswordErrorResponseDto> {
+    return this.authService.forgetPassword(dto);
   }
 
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(AccessTokenStrategy)
   @Post(AUTH_ROUTES.CHANGE_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AccessTokenGuard)
   @ApiDoc(authSwagger.changePassword)
-  async changePassword(
-    @Body() changePasswordData: ChangePasswordDto,
-    @Req() req: Request & {user: TokenPayload & {isForgetPassword?: boolean}}
-  ): Promise<ChangePasswordSuccessResponseDto | ChangePasswordErrorResponseDto | ChangePasswordUnverifiedResponseDto> {
-    // Create application DTO from interface DTO and request context
-    const appChangePasswordDto: ChangePasswordDto & {userId: number; email: string; isForgetPassword: boolean} = {
-      ...changePasswordData,
-      userId: req.user.id,
-      email: req.user.email,
-      isForgetPassword: req.user.isForgetPassword || false
-    };
-    const appResponse = await this.authService.changePassword(appChangePasswordDto);
-    // Convert application response to interface DTO
-    return {
-      success: appResponse.success,
-      message: appResponse.message
-    };
+  changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: PasswordResetUser): Promise<ChangePasswordResponse> {
+    return this.authService.changePassword(dto, user, user.isForgetPassword ?? false);
   }
 
-  @UseGuards(RefreshTokenStrategy)
-  @HttpCode(HttpStatus.OK)
+  // ── Session ───────────────────────────────────────────────────────────────
+
   @Post(AUTH_ROUTES.REFRESH_TOKEN)
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RefreshTokenGuard)
+  @Header('Cache-Control', 'no-store')
   @ApiDoc(authSwagger.refreshToken)
-  async refreshToken(@Req() req: Request & {user: TokenPayload}): Promise<RefreshTokenSuccessResponseDto> {
-    // Explicitly instruct caches not to store auth responses
-    (req.res as any)?.setHeader?.('Cache-Control', 'no-store');
-    const appResponse = await this.authService.refreshToken(req);
-    // Convert application response to interface DTO
-    return {
-      success: appResponse.success,
-      message: appResponse.message,
-      tokens: appResponse.tokens
-    };
+  refreshToken(@CurrentUser() user: AuthUser): Promise<RefreshTokenSuccessResponseDto> {
+    return this.authService.refreshToken(user);
   }
+
+  @Post(AUTH_ROUTES.LOGOUT_ALL)
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AccessTokenGuard)
+  @ApiDoc(authSwagger.logout)
+  async logout(@CurrentUser() user: AuthUser): Promise<{success: boolean; message: string}> {
+    const message = await this.logoutService.logoutFromAllDevices(user.id);
+    return {success: true, message};
+  }
+
+  // ── OAuth (passport redirects on the entry routes; callbacks finish sign-in) ──
 
   @Get(AUTH_ROUTES.GOOGLE)
   @UseGuards(AuthGuard('google'))
   @ApiDoc(authSwagger.googleAuth)
-  async googleAuth(): Promise<void> {}
+  googleAuth(): void {}
 
   @Get(AUTH_ROUTES.GOOGLE_CALLBACK)
   @UseGuards(AuthGuard('google'))
   @ApiDoc(authSwagger.googleAuthRedirect)
-  async googleAuthRedirect(@Req() req: Request & {user: any}): Promise<SigninSuccessResponseDto> {
-    const appResponse = await this.authService.oAuthSignin(req.user);
-    // Convert application response to interface DTO
-    return {
-      success: appResponse.success,
-      message: appResponse.message,
-      tokens: appResponse.tokens,
-      data: appResponse.data,
-      mfa: appResponse.mfa
-    };
+  googleAuthRedirect(@CurrentUser() oAuthUser: OAuthUser): Promise<SigninSuccessResponseDto> {
+    return this.authService.oAuthSignin(oAuthUser);
   }
 
   @Get(AUTH_ROUTES.FACEBOOK)
   @UseGuards(AuthGuard('facebook'))
   @ApiDoc(authSwagger.facebookAuth)
-  async facebookAuth(): Promise<void> {}
+  facebookAuth(): void {}
 
   @Get(AUTH_ROUTES.FACEBOOK_CALLBACK)
   @UseGuards(AuthGuard('facebook'))
   @ApiDoc(authSwagger.facebookAuthRedirect)
-  async facebookAuthRedirect(@Req() req: Request & {user: any}): Promise<SigninSuccessResponseDto> {
-    const appResponse = await this.authService.oAuthSignin(req.user);
-    // Convert application response to interface DTO
-    return {
-      success: appResponse.success,
-      message: appResponse.message,
-      tokens: appResponse.tokens,
-      data: appResponse.data,
-      mfa: appResponse.mfa
-    };
-  }
-
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(AccessTokenStrategy)
-  @Post(AUTH_ROUTES.LOGOUT_ALL)
-  @ApiDoc(authSwagger.logout)
-  async logout(@Req() req: Request & {user: TokenPayload}): Promise<{success: boolean; message: string}> {
-    const user = req.user;
-
-    if (!user || !user.id) {
-      throw new UnauthorizedException('User not authenticated');
-    }
-
-    const userId = user.id;
-    const message = await this.logoutService.logoutFromAllDevices(userId);
-
-    return {
-      success: true,
-      message: message
-    };
+  facebookAuthRedirect(@CurrentUser() oAuthUser: OAuthUser): Promise<SigninSuccessResponseDto> {
+    return this.authService.oAuthSignin(oAuthUser);
   }
 }

@@ -8,7 +8,7 @@ import {
   SigninDto,
   SignupDto,
   VerificationDto
-} from '../dto/request/auth-request.dto';
+} from '../dto/request';
 import {
   ChangePasswordErrorResponseDto,
   ChangePasswordSuccessResponseDto,
@@ -24,7 +24,7 @@ import {
   SignupSuccessResponseDto,
   SignupUserAlreadyExistResponseDto,
   VerificationErrorResponseDto
-} from '../dto/response/auth-response.dto';
+} from '../dto/response';
 
 /**
  * OpenAPI documentation for AuthController endpoints.

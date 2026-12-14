@@ -6,7 +6,8 @@ import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import type { EmailServicePort } from '../../domain/ports/email.service.port';
 import { ForgetPasswordCommand } from '../commands/forget-password.command';
 import { EMAIL_SERVICE_PORT } from '../di-tokens';
-import { OtpDomainService } from '../services/otp-domain.service';
+import { OTP_GENERATOR_PORT } from '../di-tokens';
+import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
 import { OtpService } from '../services/otp.service';
 import { UserService } from '../services/user.service';
 import type { OtpSentResult } from '../types/auth-results.type';
@@ -21,7 +22,7 @@ export class ForgetPasswordUseCase {
     private readonly otpService: OtpService,
     @Inject(EMAIL_SERVICE_PORT)
     private readonly emailService: EmailServicePort,
-    private readonly otpDomainService: OtpDomainService
+    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort
   ) {
     this.otpExpireTime = this.configService.get<number>('authConfig.otp.otpExpireTime') ?? 5;
   }
@@ -39,7 +40,7 @@ export class ForgetPasswordUseCase {
         throw new EmailServiceError(AUTH_MESSAGES.FAILED_TO_SEND_OTP_EMAIL);
       }
 
-      const otp = this.otpDomainService.generateOtp(6);
+      const otp = this.otpGenerator.generate(6);
       await this.otpService.storeOtp(existingUser.email, otp, this.otpExpireTime);
       await this.emailService.sendOtpEmail(existingUser.email, otp, this.otpExpireTime);
 

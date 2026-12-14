@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
-import {LoggerService} from '../../../../common/observability/logger/logger.service';
-import {LoggerPort} from '../../domain/ports/logger.port';
+import {LoggerService} from './logger.service';
+import {LoggerPort} from './logger.port';
 
 /**
  * Logger Adapter

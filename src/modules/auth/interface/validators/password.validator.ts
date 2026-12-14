@@ -1,31 +1,41 @@
-import {Inject, Injectable} from '@nestjs/common';
-import {ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface} from 'class-validator';
-import {PasswordValidationService} from '../../application/services/password-validation.service';
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import { DEFAULT_PASSWORD_RULES, PasswordPolicy, PasswordRules } from '../../domain/services/password.policy';
 
 /**
- * Password Validator (Framework Adapter)
- * Thin adapter that delegates to PasswordValidationService in application layer
- * Following Clean Architecture: interface layer adapts framework decorators to application services
+ * Password Validator (framework adapter)
+ * Builds rules from config and delegates to the domain PasswordPolicy.
  */
-@ValidatorConstraint({name: 'passwordValidation', async: false})
+@ValidatorConstraint({ name: 'passwordValidation', async: false })
 @Injectable()
 export class PasswordValidator implements ValidatorConstraintInterface {
-  constructor(
-    @Inject(PasswordValidationService)
-    private readonly passwordValidationService: PasswordValidationService
-  ) {}
+  private readonly rules: PasswordRules;
+
+  constructor(configService: ConfigService) {
+    const get = <K extends keyof PasswordRules>(key: K): PasswordRules[K] =>
+      configService.get<PasswordRules[K]>(`authConfig.password.${key}`, DEFAULT_PASSWORD_RULES[key]);
+    this.rules = {
+      minLength: get('minLength'),
+      maxLength: get('maxLength'),
+      requireLowercase: get('requireLowercase'),
+      requireUppercase: get('requireUppercase'),
+      requireNumbers: get('requireNumbers'),
+      requireSpecialCharacters: get('requireSpecialCharacters'),
+      specialCharacters: get('specialCharacters'),
+      disallowRepeating: get('disallowRepeating'),
+      disallowSequential: get('disallowSequential'),
+      blacklistCommon: get('blacklistCommon'),
+      blockedPasswords: get('blockedPasswords')
+    };
+  }
 
   validate(password: string, _args: ValidationArguments): boolean {
-    const result = this.passwordValidationService.validatePassword(password);
-    return result.isValid;
+    return PasswordPolicy.validate(password, this.rules).isValid;
   }
 
   defaultMessage(args: ValidationArguments): string {
-    const password = (args?.value as string) || '';
-    if (!password) {
-      return 'Password is required';
-    }
-    const result = this.passwordValidationService.validatePassword(password);
-    return result.error || 'Password validation failed';
+    const result = PasswordPolicy.validate(args?.value, this.rules);
+    return result.isValid ? 'Password validation failed' : result.error;
   }
 }

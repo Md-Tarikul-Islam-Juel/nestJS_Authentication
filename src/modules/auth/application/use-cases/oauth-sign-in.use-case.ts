@@ -8,8 +8,10 @@ import { JWT_SERVICE_PORT } from '../di-tokens';
 import { UserMapper, UserMapperInput } from '../mappers/user.mapper';
 import { CommonAuthService } from '../services/common-auth.service';
 import { LastActivityTrackService } from '../services/last-activity-track.service';
-import { OtpDomainService } from '../services/otp-domain.service';
-import { PasswordPolicyService } from '../services/password-policy.service';
+import { OTP_GENERATOR_PORT } from '../di-tokens';
+import type { OtpGeneratorPort } from '../../domain/ports/otp-generator.port';
+import { PASSWORD_HASHER_PORT } from '../di-tokens';
+import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import { UserService } from '../services/user.service';
 import type { ExistingUserInterface } from '../types/auth.types';
 import { createTokenConfig } from './token-config.factory';
@@ -26,9 +28,9 @@ export class OAuthSignInUseCase {
     private readonly userService: UserService,
     @Inject(JWT_SERVICE_PORT)
     private readonly jwtService: JwtServicePort,
-    private readonly passwordService: PasswordPolicyService,
+    @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
     private readonly commonAuthService: CommonAuthService,
-    private readonly otpDomainService: OtpDomainService,
+    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort,
     private readonly lastActivityService: LastActivityTrackService
   ) {
     this.saltRounds = this.configService.get<number>('authConfig.bcryptSaltRounds') ?? 10;
@@ -42,8 +44,8 @@ export class OAuthSignInUseCase {
 
     if (!existingUser) {
       // Register new user via OAuth
-      const randomPassword = this.otpDomainService.generateOtp(10);
-      const hashedPassword = await this.passwordService.hashPassword(randomPassword, this.saltRounds);
+      const randomPassword = this.otpGenerator.generate(10);
+      const hashedPassword = await this.passwordHasher.hash(randomPassword, this.saltRounds);
       
       const newUserPayload: OAuthInput = {
         email: command.email,
@@ -61,7 +63,7 @@ export class OAuthSignInUseCase {
     }
 
     // Generate and update logoutPin for token validation
-    const newLogoutPin = this.otpDomainService.generateOtp(6);
+    const newLogoutPin = this.otpGenerator.generate(6);
     await this.userService.updateLogoutPin(existingUser.id, newLogoutPin);
 
     // Update the user object with new logoutPin for token generation
