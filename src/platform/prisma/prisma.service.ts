@@ -1,6 +1,7 @@
 import {Injectable} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {PrismaClient} from '@prisma/client';
+import {PrismaPg} from '@prisma/adapter-pg';
 
 @Injectable()
 export class PrismaService extends PrismaClient {
@@ -9,11 +10,7 @@ export class PrismaService extends PrismaClient {
     const databaseUrl = PrismaService.getDatabaseUrl(config);
 
     super({
-      datasources: {
-        db: {
-          url: databaseUrl
-        }
-      }
+      adapter: new PrismaPg({connectionString: databaseUrl})
     });
   }
 

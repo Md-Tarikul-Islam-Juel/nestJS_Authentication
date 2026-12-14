@@ -15,9 +15,9 @@ interface FacebookUser {
 export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
   constructor(private readonly configService: ConfigService) {
     super({
-      clientID: configService.get('FACEBOOK_CLIENT_ID'),
-      clientSecret: configService.get('FACEBOOK_CLIENT_SECRET'),
-      callbackURL: configService.get('FACEBOOK_CALLBACK_URL'),
+      clientID: configService.getOrThrow<string>('FACEBOOK_CLIENT_ID'),
+      clientSecret: configService.getOrThrow<string>('FACEBOOK_CLIENT_SECRET'),
+      callbackURL: configService.getOrThrow<string>('FACEBOOK_CALLBACK_URL'),
       profileFields: ['email', 'name']
     });
   }

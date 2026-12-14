@@ -13,7 +13,6 @@ import {
 } from '@nestjs/common';
 import { GqlArgumentsHost } from '@nestjs/graphql';
 import { Prisma } from '@prisma/client';
-import { PrismaClientInitializationError } from '@prisma/client/runtime/library';
 import { Request } from 'express';
 import { DomainError } from '../../errors/domain-error';
 import { LoggerService } from '../../observability/logger.service';
@@ -98,7 +97,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         errorDetails
       );
 
-      if (exception instanceof PrismaClientInitializationError) {
+      if (exception instanceof Prisma.PrismaClientInitializationError) {
         // Database connection/configuration error
         const errorMessage = exception.message || 'Database connection error';
         this.logger.error('Database initialization error', 'ProblemDetailsFilter.catch()', undefined, {

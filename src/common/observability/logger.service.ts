@@ -43,12 +43,12 @@ export class LoggerService implements NestLoggerService {
             ...(this.isDevelopment ? [format.colorize()] : []),
             format.printf(({timestamp, level, message, context, details, stack, ...meta}) => {
               return this.formatConsoleOutput({
-                timestamp,
+                timestamp: timestamp as string,
                 level,
-                message,
-                context,
+                message: message as string,
+                context: context as string | undefined,
                 details,
-                stack,
+                stack: stack as string | undefined,
                 meta,
                 isDevelopment: this.isDevelopment
               });

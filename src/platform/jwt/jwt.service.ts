@@ -1,5 +1,5 @@
 import {Injectable} from '@nestjs/common';
-import {JwtService} from '@nestjs/jwt';
+import {JwtService, JwtSignOptions} from '@nestjs/jwt';
 import * as jose from 'jose';
 import {CompactEncrypt} from 'jose';
 // Import types from domain layer (domain defines the contract)
@@ -31,7 +31,7 @@ export class PlatformJwtService {
   async generateAccessToken(user: TokenPayload, config: TokenConfig): Promise<string> {
     // Sign JWT
     const jwtToken = this.jwtService.sign(user, {
-      expiresIn: config.jweJwtAccessTokenExpireTime,
+      expiresIn: config.jweJwtAccessTokenExpireTime as JwtSignOptions['expiresIn'],
       secret: config.jwtAccessTokenSecretKey
     });
 
@@ -45,7 +45,7 @@ export class PlatformJwtService {
   async generateRefreshToken(user: TokenPayload, config: TokenConfig): Promise<string> {
     // Sign JWT
     const jwtToken = this.jwtService.sign(user, {
-      expiresIn: config.jweJwtRefreshTokenExpireTime,
+      expiresIn: config.jweJwtRefreshTokenExpireTime as JwtSignOptions['expiresIn'],
       secret: config.jwtRefreshTokenSecretKey
     });
 

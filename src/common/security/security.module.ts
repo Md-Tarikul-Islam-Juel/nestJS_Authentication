@@ -1,6 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
+import { RedisThrottlerStorage } from './redis-throttler.storage';
 import { ConfigService } from '@nestjs/config';
 import { RedisModule } from '../../platform/redis/redis.module';
 import { IPControlService } from './ip-control.service';
@@ -29,7 +29,7 @@ import { SSRFProtectionService } from './ssrf-protection.service';
                         limit: config.get<number>('THROTTLE_LIMIT') || 100, // From .env
                     },
                 ],
-                storage: new ThrottlerStorageRedisService({
+                storage: new RedisThrottlerStorage({
                     host: config.get('REDIS_HOST') || 'localhost',
                     port: config.get('REDIS_PORT') || 6379,
                 }),
