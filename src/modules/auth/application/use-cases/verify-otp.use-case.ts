@@ -1,91 +1,50 @@
 import {Inject, Injectable} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
-import {UNIT_OF_WORK_PORT} from '@common/persistence/uow/di-tokens';
-import {UnitOfWorkPort} from '@common/persistence/uow/uow.port';
 import {AUTH_MESSAGES} from '@modules/_shared/constants';
-import type {JwtServicePort, TokenConfig} from '../../domain/ports/jwt-service.port';
+import {InvalidOtpError} from '../../domain/errors/invalid-otp.error';
+import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {VerifyOtpCommand} from '../commands/verify-otp.command';
-import {JWT_SERVICE_PORT} from '../di-tokens';
-import {UserMapper, UserMapperInput} from '../mappers/user.mapper';
-import {CommonAuthService} from '../services/common-auth.service';
+import {USER_REPOSITORY_PORT} from '../di-tokens';
+import {UserMapper} from '../mappers/user.mapper';
 import {LastActivityTrackService} from '../services/last-activity-track.service';
-import {OTP_GENERATOR_PORT} from '../di-tokens';
-import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
 import {OtpService} from '../services/otp.service';
-import {UserService} from '../services/user.service';
-import type {ExistingUser} from '../types/auth.types';
-import {createTokenConfig} from './token-config.factory';
+import {SessionTokenService} from '../services/session-token.service';
 import type {SignInResult} from '../types/auth-results.type';
-import type {Tokens} from '../../domain/ports/jwt-service.port';
 
+/**
+ * Verify an emailed OTP (sign-up verification or MFA sign-in), mark the user verified and sign them in.
+ */
 @Injectable()
 export class VerifyOtpUseCase {
-  private readonly tokenConfig: TokenConfig;
-
   constructor(
-    private readonly configService: ConfigService,
-    private readonly userService: UserService,
+    @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
     private readonly otpService: OtpService,
-    @Inject(JWT_SERVICE_PORT)
-    private readonly jwtService: JwtServicePort,
-    private readonly commonAuthService: CommonAuthService,
-    private readonly lastActivityService: LastActivityTrackService,
-    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort,
-    @Inject(UNIT_OF_WORK_PORT)
-    private readonly uow: UnitOfWorkPort
-  ) {
-    this.tokenConfig = createTokenConfig(this.configService);
-  }
+    private readonly sessionTokens: SessionTokenService,
+    private readonly lastActivity: LastActivityTrackService
+  ) {}
 
   async execute(command: VerifyOtpCommand): Promise<SignInResult> {
-    const existingUser = await this.userService.findUserByEmail(command.email);
-
-    if (!existingUser) {
-      throw new Error(AUTH_MESSAGES.USER_NOT_FOUND);
+    const user = await this.userRepository.findByEmailString(command.email);
+    if (!user) {
+      // Same error as a wrong OTP, so the endpoint doesn't reveal which emails have accounts
+      throw new InvalidOtpError();
     }
 
-    await this.verifyUserAndOtp(existingUser, command.otp);
-
-    await this.uow.withTransaction(async tx => {
-      await tx.user.update({
-        where: {
-          email: command.email,
-          deletedAt: null // Soft delete: only update active users
-        },
-        data: {
-          verified: true
-        }
-      });
-    });
-
+    // Checks lockout, counts failed attempts, throws InvalidOtpError / AccountLockedError
+    await this.otpService.verifyOtp(command.email, command.otp);
+    // Single use
     await this.otpService.deleteOtp(command.email);
 
-    // Generate and update logoutPin for token validation
-    const newLogoutPin = this.otpGenerator.generate(6);
-    await this.userService.updateLogoutPin(existingUser.id, newLogoutPin);
+    if (!user.verified) {
+      await this.userRepository.updateVerificationStatus(user.id, true);
+    }
+    await this.lastActivity.updateLastActivityInDB(user.id);
 
-    // Update the user object with new logoutPin for token generation
-    const userWithLogoutPin: ExistingUser & {logoutPin: string} = {...existingUser, logoutPin: newLogoutPin};
-
-    const sanitizedUserDataForToken = this.commonAuthService.sanitizeForToken(userWithLogoutPin, ['password']);
-
-    await this.lastActivityService.updateLastActivityInDB(existingUser.id);
-    const token: Tokens = await this.jwtService.generateTokens(sanitizedUserDataForToken, this.tokenConfig);
-    return this.buildSigninResponse(existingUser, token, AUTH_MESSAGES.OTP_AUTHORIZED);
-  }
-
-  private async verifyUserAndOtp(user: ExistingUser, otp: string): Promise<void> {
-    await this.otpService.verifyOtp(user.email, otp);
-  }
-
-  private buildSigninResponse(userData: UserMapperInput, tokens: Tokens, message: string): SignInResult {
+    const tokens = await this.sessionTokens.startSession(user);
     return {
       success: true,
-      message,
+      message: AUTH_MESSAGES.OTP_AUTHORIZED,
       tokens,
-      data: {
-        user: UserMapper.toSignInResponse(userData)
-      }
+      data: {user: UserMapper.toSignInResponse(user)}
     };
   }
 }

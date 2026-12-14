@@ -5,6 +5,7 @@ export * from './oauth-sign-in.use-case';
 export * from './refresh-token.use-case';
 export * from './register-user.use-case';
 export * from './resend-otp.use-case';
+export * from './reset-password.use-case';
 export * from './sign-in.use-case';
 export * from './token-config.factory';
 export * from './verify-otp.use-case';

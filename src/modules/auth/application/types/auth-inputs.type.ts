@@ -31,7 +31,14 @@ export interface VerifyOtpInput extends EmailInput {
   otp: string;
 }
 
+/** Logged-in user changes their password; the current password is always required. */
 export interface ChangePasswordInput {
-  oldPassword?: string;
+  oldPassword: string;
+  newPassword: string;
+}
+
+/** Forgotten password: the emailed OTP proves ownership of the account. */
+export interface ResetPasswordInput extends EmailInput {
+  otp: string;
   newPassword: string;
 }

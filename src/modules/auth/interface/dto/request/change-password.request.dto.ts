@@ -1,13 +1,14 @@
 import {ApiProperty} from '@nestjs/swagger';
-import {IsNotEmpty, IsOptional, IsString} from 'class-validator';
+import {IsNotEmpty, IsString, MaxLength} from 'class-validator';
 import {PasswordValidation} from '../../validators/password.decorator';
 
 export class ChangePasswordDto {
-  @ApiProperty({example: 'oldPassword123', description: 'The old password (if changing)'})
+  // Not checked against the password policy: an old password set under an older policy must still work
+  @ApiProperty({example: 'oldPassword123', description: 'The current password'})
   @IsString()
-  @IsOptional()
-  @PasswordValidation()
-  oldPassword?: string;
+  @IsNotEmpty({message: 'Current password is required'})
+  @MaxLength(128)
+  oldPassword!: string;
 
   @ApiProperty({example: 'newPassword123', description: 'The new password'})
   @IsString()

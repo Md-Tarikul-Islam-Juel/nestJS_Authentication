@@ -8,7 +8,6 @@ import type {LoggerPort} from '@common/observability/logger/logger.port';
 import type {OtpCachePort} from '../../domain/ports/otp-cache.port';
 import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {LOGGER_PORT, OTP_CACHE_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
-import {CommonAuthService} from './common-auth.service';
 import {DEFAULT_IO_TIMEOUT_MS, withTimeout} from '@common/utils/with-timeout';
 
 /**
@@ -27,8 +26,7 @@ export class OtpService {
     private readonly userRepository: UserRepositoryPort,
     @Inject(LOGGER_PORT)
     private readonly logger: LoggerPort,
-    private readonly configService: ConfigService,
-    private readonly commonAuthService: CommonAuthService
+    private readonly configService: ConfigService
   ) {
     this.maxFailedAttempts = this.configService.getOrThrow<number>('authConfig.otp.otpMaxFailedAttempts');
     this.lockoutTime = this.configService.getOrThrow<number>('authConfig.otp.otpLockoutTime');

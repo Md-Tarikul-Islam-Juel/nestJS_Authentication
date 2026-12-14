@@ -151,8 +151,8 @@ src/
 │  │  │  ├─ di-tokens.ts                         # Symbol token per port (re-exports LOGGER_PORT)
 │  │  │  ├─ commands/*.command.ts                # built via fromInput()
 │  │  │  ├─ use-cases/*.use-case.ts              # one per business action; inject ports directly
-│  │  │  ├─ services/                             # auth (facade), common-auth, user, otp, logout,
-│  │  │  │                                       # last-activity-track
+│  │  │  ├─ services/                             # auth (facade), session-token, otp,
+│  │  │  │                                       # last-activity-track (shared helpers only)
 │  │  │  ├─ mappers/user.mapper.ts
 │  │  │  └─ types/                               # auth-inputs, auth-results, auth.types,
 │  │  │                                          # auth-user.type.ts (PUBLIC)

@@ -50,7 +50,8 @@ export interface OtpSentResult extends BaseResult {
   };
 }
 
-export type ChangePasswordResult = BaseResult;
+/** Result of change-password and reset-password. */
+export type PasswordUpdatedResult = BaseResult;
 
 export type LogoutResult = BaseResult;
 

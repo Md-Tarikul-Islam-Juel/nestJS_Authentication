@@ -26,13 +26,13 @@ import {
 } from './application/di-tokens';
 import type {DevOtpViewerPort} from './domain/ports/dev-otp-viewer.port';
 import {AuthService} from './application/services/auth.service';
-import {CommonAuthService} from './application/services/common-auth.service';
 import {LastActivityTrackService} from './application/services/last-activity-track.service';
 import {OtpService} from './application/services/otp.service';
-import {UserService} from './application/services/user.service';
+import {SessionTokenService} from './application/services/session-token.service';
 import {ChangePasswordUseCase} from './application/use-cases/change-password.use-case';
 import {ForgetPasswordUseCase} from './application/use-cases/forget-password.use-case';
 import {LogoutAllDevicesUseCase} from './application/use-cases/logout-all-devices.use-case';
+import {ResetPasswordUseCase} from './application/use-cases/reset-password.use-case';
 import {OAuthSignInUseCase} from './application/use-cases/oauth-sign-in.use-case';
 import {RefreshTokenUseCase} from './application/use-cases/refresh-token.use-case';
 import {RegisterUserUseCase} from './application/use-cases/register-user.use-case';
@@ -92,10 +92,9 @@ import {PasswordValidator} from './interface/validators/password.validator';
     FacebookStrategy,
     // Application Layer
     AuthService,
-    CommonAuthService,
     LastActivityTrackService,
     OtpService,
-    UserService,
+    SessionTokenService,
     // Application Use Cases
     RegisterUserUseCase,
     SignInUseCase,
@@ -106,6 +105,7 @@ import {PasswordValidator} from './interface/validators/password.validator';
     RefreshTokenUseCase,
     OAuthSignInUseCase,
     LogoutAllDevicesUseCase,
+    ResetPasswordUseCase,
     // Infrastructure Services
     {
       provide: USER_REPOSITORY_PORT,

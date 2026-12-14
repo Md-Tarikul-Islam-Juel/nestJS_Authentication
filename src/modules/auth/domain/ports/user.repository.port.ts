@@ -44,6 +44,8 @@ export interface UserRepositoryPort {
   // Partial update methods for common operations
   updateVerificationStatus(id: number, verified: boolean): Promise<User>;
   updateForgotPasswordStatus(id: number, isForgetPassword: boolean): Promise<User>;
+  /** Store a new password hash and clear the forget-password flag. Active (non-deleted) users only. */
+  updatePassword(id: number, hashedPassword: string): Promise<User>;
   updateLogoutPin(id: number, logoutPin: string): Promise<User>;
   updateLastActivityAt(id: number, lastActivityAt: Date): Promise<User>;
   updateOtpAttempts(id: number, failedOtpAttempts: number, accountLockedUntil: Date | null): Promise<User>;

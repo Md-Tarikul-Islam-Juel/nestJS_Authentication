@@ -18,6 +18,10 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
   ) {}
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
+    if (!this.lastActivityService.isEnabled) {
+      return next.handle();
+    }
+
     const userId = this.extractUserId(context);
 
     // Don't block on activity tracking - fire and forget

@@ -1,70 +1,49 @@
 import {Inject, Injectable} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
-import {UNIT_OF_WORK_PORT} from '@common/persistence/uow/di-tokens';
-import {UnitOfWorkPort} from '@common/persistence/uow/uow.port';
 import {AUTH_MESSAGES} from '@modules/_shared/constants';
 import {InvalidCredentialsError} from '../../domain/errors/invalid-credentials.error';
 import {UserNotFoundError} from '../../domain/errors/user-not-found.error';
-import {ChangePasswordCommand} from '../commands/change-password.command';
-import {PASSWORD_HASHER_PORT} from '../di-tokens';
+import {UserNotVerifiedError} from '../../domain/errors/user-not-verified.error';
 import type {PasswordHasherPort} from '../../domain/ports/password-hasher.port';
-import {UserService} from '../services/user.service';
-import type {ChangePasswordResult} from '../types/auth-results.type';
+import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
+import {ChangePasswordCommand} from '../commands/change-password.command';
+import {PASSWORD_HASHER_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import type {PasswordUpdatedResult} from '../types/auth-results.type';
 
+/**
+ * A logged-in user changes their password.
+ * Requires the current password; a forgotten password goes through ResetPasswordUseCase instead.
+ */
 @Injectable()
 export class ChangePasswordUseCase {
   private readonly saltRounds: number;
 
   constructor(
-    private readonly configService: ConfigService,
-    private readonly userService: UserService,
-    @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
-    @Inject(UNIT_OF_WORK_PORT)
-    private readonly uow: UnitOfWorkPort
+    configService: ConfigService,
+    @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
+    @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort
   ) {
-    this.saltRounds = this.configService.getOrThrow<number>('authConfig.bcryptSaltRounds');
+    this.saltRounds = configService.getOrThrow<number>('authConfig.bcryptSaltRounds');
   }
 
-  async execute(command: ChangePasswordCommand): Promise<ChangePasswordResult> {
-    // Fetch user BEFORE transaction to validate everything first
-    const existingUser = await this.userService.findUserByEmail(command.email || '');
-
-    if (!existingUser || existingUser.id !== command.userId) {
+  async execute(command: ChangePasswordCommand): Promise<PasswordUpdatedResult> {
+    const user = await this.userRepository.findById(command.userId);
+    if (!user) {
       throw new UserNotFoundError();
     }
+    if (!user.verified) {
+      throw new UserNotVerifiedError();
+    }
 
-    // Normal flow: new password must differ from the supplied old one (plain-text comparison)
-    if (!command.isForgetPassword && command.oldPassword && command.oldPassword === command.newPassword) {
+    const currentHash = user.getPassword().getHashedValue();
+    const currentPasswordMatches = await this.passwordHasher.compare(command.currentPassword, currentHash);
+    if (!currentPasswordMatches || command.newPassword === command.currentPassword) {
       throw new InvalidCredentialsError();
     }
 
-    // Old password (normal flow only) + verified status
-    this.userService.assertCanChangePassword(existingUser, command.oldPassword, command.isForgetPassword);
+    const newHash = await this.passwordHasher.hash(command.newPassword, this.saltRounds);
+    await this.userRepository.updatePassword(user.id, newHash);
 
-    // New password must differ from the current one (hashed comparison)
-    if (await this.passwordHasher.compare(command.newPassword, existingUser.password)) {
-      throw new InvalidCredentialsError();
-    }
-
-    // Only enter transaction AFTER all validations pass
-    return await this.uow.withTransaction(async tx => {
-      // Hash and update the password
-      const hashedPassword = await this.passwordHasher.hash(command.newPassword, this.saltRounds);
-      await tx.user.update({
-        where: {
-          id: command.userId,
-          deletedAt: null // Soft delete: only update active users
-        },
-        data: {
-          password: hashedPassword,
-          isForgetPassword: false
-        }
-      });
-
-      return {
-        success: true,
-        message: AUTH_MESSAGES.PASSWORD_UPDATED
-      };
-    });
+    return {success: true, message: AUTH_MESSAGES.PASSWORD_UPDATED};
   }
 }

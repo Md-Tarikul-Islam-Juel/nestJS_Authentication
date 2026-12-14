@@ -26,6 +26,11 @@ export default registerAs('authConfig', () => ({
     enforceNoStore: (process.env.AUTH_NO_STORE ?? 'true').toLowerCase() === 'true'
   },
 
+  lastActivity: {
+    // Master switch for last-activity tracking (interceptor → Redis, cron flush → DB, sign-in DB write)
+    enabled: (process.env.TRACK_LAST_ACTIVITY_ENABLED ?? 'true').toLowerCase() === 'true'
+  },
+
   otp: {
     otpExpireTime: parseInt(process.env.OTP_EXPIRE_TIME ?? '5', 10),
     otpMaxFailedAttempts: parseInt(process.env.OTP_MAX_FAILED_ATTEMPTS ?? '5', 10),

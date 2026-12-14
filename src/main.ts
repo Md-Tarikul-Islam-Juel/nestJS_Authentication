@@ -2,6 +2,7 @@ import {ConfigService} from '@nestjs/config';
 import {NestFactory} from '@nestjs/core';
 import {DocumentBuilder, SwaggerModule} from '@nestjs/swagger';
 import {useContainer} from 'class-validator';
+import type {NextFunction, Request, Response} from 'express';
 import {AppModule} from './app.module';
 import {ProblemDetailsFilter} from '@common/filters/problem-details.filter';
 import {GlobalValidationPipe} from '@common/pipes/validation.pipe';
@@ -42,16 +43,17 @@ async function bootstrap() {
     logger.info(`API versioning enabled: ${versioningConfig.type} (default: ${versioningConfig.defaultVersion})`, 'bootstrap()');
   }
 
-  app.use(
-    '/auth',
-    createAdaptiveRateLimiter(redisService, logger, {
-      keyPrefix: 'rate-limit:auth',
-      windowMs: 60_000,
-      maxRequests: 30,
-      blockDurationMs: 15 * 60_000,
-      blockResponseMessage: 'Too many authentication attempts. Please try again later.'
-    })
-  );
+  // Strict limiter for auth endpoints. Matched on the full path so it also covers
+  // URI-versioned routes (`/v1/auth/...`); `app.use('/auth', ...)` would only match unversioned paths.
+  const authRateLimiter = createAdaptiveRateLimiter(redisService, logger, {
+    keyPrefix: 'rate-limit:auth',
+    windowMs: 60_000,
+    maxRequests: 30,
+    blockDurationMs: 15 * 60_000,
+    blockResponseMessage: 'Too many authentication attempts. Please try again later.'
+  });
+  const AUTH_PATH = /^\/(v\d+\/)?auth(\/|$)/;
+  app.use((req: Request, res: Response, next: NextFunction) => (AUTH_PATH.test(req.path) ? authRateLimiter(req, res, next) : next()));
 
   // Register global exception filter - MUST be before useGlobalPipes
   app.useGlobalFilters(new ProblemDetailsFilter(logger));
@@ -64,7 +66,8 @@ async function bootstrap() {
     .setDescription('NestJS Authentication API with Clean Architecture')
     .setVersion('1.0')
     .addTag('auth')
-    .addTag('users');
+    .addTag('users')
+    .addBearerAuth();
 
   // Add API version info if versioning is enabled
   if (versioningConfig.enabled) {

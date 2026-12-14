@@ -1,4 +1,5 @@
 import {Inject, Injectable} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
 import {Cron, CronExpression} from '@nestjs/schedule';
 import type {LoggerPort} from '@common/observability/logger/logger.port';
 import type {ActivityCachePort} from '../../domain/ports/activity-cache.port';
@@ -8,28 +9,36 @@ import {DEFAULT_IO_TIMEOUT_MS, withTimeout} from '@common/utils/with-timeout';
 
 /**
  * Last Activity Track Service
- * Application layer service for tracking user activity
+ * Records user activity in Redis per request and flushes it to the DB every 10 minutes.
+ * Everything is a no-op when `TRACK_LAST_ACTIVITY_ENABLED=false`.
  */
 @Injectable()
 export class LastActivityTrackService {
   private readonly TTL = 30 * 60;
   private redisKey = 'trackLastActivity';
+  /** From `authConfig.lastActivity.enabled` (env `TRACK_LAST_ACTIVITY_ENABLED`). */
+  readonly isEnabled: boolean;
 
   constructor(
+    configService: ConfigService,
     @Inject(ACTIVITY_CACHE_PORT)
     private readonly activityCache: ActivityCachePort,
     @Inject(USER_REPOSITORY_PORT)
     private readonly userRepository: UserRepositoryPort,
     @Inject(LOGGER_PORT)
     private readonly logger: LoggerPort
-  ) {}
+  ) {
+    this.isEnabled = configService.getOrThrow<boolean>('authConfig.lastActivity.enabled');
+  }
 
   async updateLastActivityToRedis(userId: number): Promise<void> {
+    if (!this.isEnabled) return;
     const now = new Date().toISOString();
     await this.activityCache.set(`${this.redisKey}:${userId}`, now, this.TTL);
   }
 
   async updateLastActivityInDB(userId: number): Promise<void> {
+    if (!this.isEnabled) return;
     try {
       const user = await this.userRepository.findById(userId);
 
@@ -50,6 +59,7 @@ export class LastActivityTrackService {
 
   @Cron(CronExpression.EVERY_10_MINUTES)
   async batchUpdateLastActivity(): Promise<void> {
+    if (!this.isEnabled) return;
     const keys = await this.activityCache.keys(`${this.redisKey}:*`);
 
     for (const key of keys) {

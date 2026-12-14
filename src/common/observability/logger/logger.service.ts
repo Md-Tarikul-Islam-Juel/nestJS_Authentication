@@ -184,7 +184,7 @@ export class LoggerService implements NestLoggerService {
   /**
    * Get context from call stack
    * Returns format: "ClassName.methodName()"
-   * Example: "UserService.authenticateUser()" or "ProblemDetailsFilter.handleDomainError()"
+   * Example: "SignInUseCase.execute()" or "ProblemDetailsFilter.handleDomainError()"
    */
   private getContext(depth: number = 4): string {
     try {
@@ -197,7 +197,7 @@ export class LoggerService implements NestLoggerService {
       const methodLine = stackLines[depth].trim();
 
       // Match format: "at ClassName.methodName (...)"
-      // Example: "at UserService.authenticateUser (/Users/.../user.service.ts:85:10)"
+      // Example: "at SignInUseCase.execute (/Users/.../sign-in.use-case.ts:42:10)"
       // Example: "at ProblemDetailsFilter.handleDomainError (/Users/.../problem-details.filter.ts:123:45)"
       const match = methodLine.match(/at\s+(\w+)\.(\w+)\s+/);
       if (match && match[1] && match[2]) {

@@ -123,6 +123,14 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
+  async updatePassword(id: number, hashedPassword: string): Promise<User> {
+    const prismaUser = await this.db.user.update({
+      where: {id, deletedAt: null},
+      data: {password: hashedPassword, isForgetPassword: false}
+    });
+    return UserPrismaMapper.toDomain(prismaUser);
+  }
+
   async updateLogoutPin(id: number, logoutPin: string): Promise<User> {
     const prismaUser = await this.db.user.update({
       where: {id},

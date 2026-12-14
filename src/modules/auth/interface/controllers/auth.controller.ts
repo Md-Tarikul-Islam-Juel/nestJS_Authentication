@@ -1,5 +1,6 @@
 import {Body, Controller, Get, Header, HttpCode, HttpStatus, Post, UseGuards, UseInterceptors} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
+import {Throttle} from '@nestjs/throttler';
 import {ApiTags} from '@nestjs/swagger';
 import {ApiDoc} from '@common/swagger/decorators';
 import {API_VERSIONS} from '@common/version/version.constants';
@@ -7,7 +8,7 @@ import {AUTH_ROUTES} from '@modules/_shared/constants';
 import {AuthService} from '../../application/services/auth.service';
 import type {AuthUser, OAuthUser} from '../../application/types';
 import {CurrentUser} from '../decorators/current-user.decorator';
-import {ChangePasswordDto, ForgetPasswordDto, ResendDto, SigninDto, SignupDto, VerificationDto} from '../dto/request';
+import {ChangePasswordDto, ForgetPasswordDto, ResendDto, ResetPasswordDto, SigninDto, SignupDto, VerificationDto} from '../dto/request';
 import {
   ChangePasswordSuccessResponseDto,
   ForgetPasswordSuccessResponseDto,
@@ -22,8 +23,15 @@ import {RefreshTokenGuard} from '../guards/refresh-token.guard';
 import {TrackLastActivityInterceptor} from '../interceptors/track-last-activity.interceptor';
 import {authSwagger} from '../swagger/auth.swagger';
 
-/** Access-token payload; `isForgetPassword` is set for tokens issued by the forget-password OTP flow. */
-type PasswordResetUser = AuthUser & {isForgetPassword?: boolean};
+/**
+ * Per-route limits (per client IP) for unauthenticated, brute-forceable endpoints.
+ * They sit on top of the global throttler and the `/auth` adaptive limiter in main.ts.
+ */
+const STRICT_LIMIT = {default: {limit: 5, ttl: 60_000}};
+const OTP_SEND_LIMIT = {default: {limit: 3, ttl: 60_000}};
+
+/** Every response that carries tokens must not be stored by browsers or proxies. */
+const NO_STORE = ['Cache-Control', 'no-store'] as const;
 
 /**
  * Thin HTTP adapter: validate DTO, attach auth context, delegate to the application service.
@@ -32,7 +40,6 @@ type PasswordResetUser = AuthUser & {isForgetPassword?: boolean};
  */
 @ApiTags('Auth')
 @Controller({path: AUTH_ROUTES.BASE, version: [API_VERSIONS.V1, API_VERSIONS.V2]})
-@UseInterceptors(TrackLastActivityInterceptor)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
@@ -40,6 +47,7 @@ export class AuthController {
 
   @Post(AUTH_ROUTES.SIGNUP)
   @HttpCode(HttpStatus.CREATED)
+  @Throttle(STRICT_LIMIT)
   @ApiDoc(authSwagger.signup)
   signup(@Body() dto: SignupDto): Promise<SignupSuccessResponseDto> {
     return this.authService.signUp(dto);
@@ -47,6 +55,8 @@ export class AuthController {
 
   @Post(AUTH_ROUTES.SIGNIN)
   @HttpCode(HttpStatus.OK)
+  @Throttle(STRICT_LIMIT)
+  @Header(...NO_STORE)
   @ApiDoc(authSwagger.signin)
   signin(@Body() dto: SigninDto): Promise<SigninSuccessResponseDto> {
     return this.authService.signIn(dto);
@@ -56,6 +66,8 @@ export class AuthController {
 
   @Post(AUTH_ROUTES.VERIFY_OTP)
   @HttpCode(HttpStatus.OK)
+  @Throttle(STRICT_LIMIT)
+  @Header(...NO_STORE)
   @ApiDoc(authSwagger.verificationOtp)
   verificationOtp(@Body() dto: VerificationDto): Promise<SigninSuccessResponseDto> {
     return this.authService.verifyOtp(dto);
@@ -63,6 +75,7 @@ export class AuthController {
 
   @Post(AUTH_ROUTES.RESEND_OTP)
   @HttpCode(HttpStatus.OK)
+  @Throttle(OTP_SEND_LIMIT)
   @ApiDoc(authSwagger.resend)
   resend(@Body() dto: ResendDto): Promise<ResendSuccessResponseDto> {
     return this.authService.resendOtp(dto);
@@ -72,17 +85,27 @@ export class AuthController {
 
   @Post(AUTH_ROUTES.FORGET_PASSWORD)
   @HttpCode(HttpStatus.OK)
+  @Throttle(OTP_SEND_LIMIT)
   @ApiDoc(authSwagger.forgetPassword)
   forgetPassword(@Body() dto: ForgetPasswordDto): Promise<ForgetPasswordSuccessResponseDto> {
     return this.authService.forgetPassword(dto);
   }
 
+  @Post(AUTH_ROUTES.RESET_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  @Throttle(STRICT_LIMIT)
+  @ApiDoc(authSwagger.resetPassword)
+  resetPassword(@Body() dto: ResetPasswordDto): Promise<ChangePasswordSuccessResponseDto> {
+    return this.authService.resetPassword(dto);
+  }
+
   @Post(AUTH_ROUTES.CHANGE_PASSWORD)
   @HttpCode(HttpStatus.OK)
   @UseGuards(AccessTokenGuard)
+  @UseInterceptors(TrackLastActivityInterceptor)
   @ApiDoc(authSwagger.changePassword)
-  changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: PasswordResetUser): Promise<ChangePasswordSuccessResponseDto> {
-    return this.authService.changePassword(dto, user, user.isForgetPassword ?? false);
+  changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: AuthUser): Promise<ChangePasswordSuccessResponseDto> {
+    return this.authService.changePassword(dto, user);
   }
 
   // ── Session ───────────────────────────────────────────────────────────────
@@ -90,7 +113,8 @@ export class AuthController {
   @Post(AUTH_ROUTES.REFRESH_TOKEN)
   @HttpCode(HttpStatus.OK)
   @UseGuards(RefreshTokenGuard)
-  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(TrackLastActivityInterceptor)
+  @Header(...NO_STORE)
   @ApiDoc(authSwagger.refreshToken)
   refreshToken(@CurrentUser() user: AuthUser): Promise<RefreshTokenSuccessResponseDto> {
     return this.authService.refreshToken(user);
@@ -99,6 +123,7 @@ export class AuthController {
   @Post(AUTH_ROUTES.LOGOUT_ALL)
   @HttpCode(HttpStatus.OK)
   @UseGuards(AccessTokenGuard)
+  @UseInterceptors(TrackLastActivityInterceptor)
   @ApiDoc(authSwagger.logout)
   logout(@CurrentUser() user: AuthUser): Promise<LogoutResponseDto> {
     return this.authService.logoutAll(user);
@@ -113,6 +138,7 @@ export class AuthController {
 
   @Get(AUTH_ROUTES.GOOGLE_CALLBACK)
   @UseGuards(AuthGuard('google'))
+  @Header(...NO_STORE)
   @ApiDoc(authSwagger.googleAuthRedirect)
   googleAuthRedirect(@CurrentUser() oAuthUser: OAuthUser): Promise<SigninSuccessResponseDto> {
     return this.authService.oAuthSignIn(oAuthUser);
@@ -125,6 +151,7 @@ export class AuthController {
 
   @Get(AUTH_ROUTES.FACEBOOK_CALLBACK)
   @UseGuards(AuthGuard('facebook'))
+  @Header(...NO_STORE)
   @ApiDoc(authSwagger.facebookAuthRedirect)
   facebookAuthRedirect(@CurrentUser() oAuthUser: OAuthUser): Promise<SigninSuccessResponseDto> {
     return this.authService.oAuthSignIn(oAuthUser);

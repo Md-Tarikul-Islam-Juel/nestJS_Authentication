@@ -4,11 +4,11 @@ import {AUTH_MESSAGES} from '@modules/_shared/constants';
 import {AccountLockedError} from '../../domain/errors/account-locked.error';
 import type {EmailServicePort} from '../../domain/ports/email.service.port';
 import {ResendOtpCommand} from '../commands/resend-otp.command';
-import {EMAIL_SERVICE_PORT} from '../di-tokens';
+import {EMAIL_SERVICE_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {OTP_GENERATOR_PORT} from '../di-tokens';
 import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
 import {OtpService} from '../services/otp.service';
-import {UserService} from '../services/user.service';
 import type {OtpSentResult} from '../types/auth-results.type';
 
 @Injectable()
@@ -17,7 +17,7 @@ export class ResendOtpUseCase {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly userService: UserService,
+    @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
     private readonly otpService: OtpService,
     @Inject(EMAIL_SERVICE_PORT)
     private readonly emailService: EmailServicePort,
@@ -27,11 +27,11 @@ export class ResendOtpUseCase {
   }
 
   async execute(command: ResendOtpCommand): Promise<OtpSentResult> {
-    const existingUser = await this.userService.findUserByEmail(command.email);
+    const user = await this.userRepository.findByEmailString(command.email);
 
-    if (existingUser?.accountLockedUntil && new Date() < existingUser.accountLockedUntil) {
-      const remainingLockTime = Math.round((existingUser.accountLockedUntil.getTime() - Date.now()) / 60000);
-      throw new AccountLockedError(remainingLockTime);
+    if (user?.isLocked() && user.accountLockedUntil) {
+      const remainingMinutes = Math.round((user.accountLockedUntil.getTime() - Date.now()) / 60000);
+      throw new AccountLockedError(remainingMinutes);
     }
 
     return this.sendOtp(command.email);

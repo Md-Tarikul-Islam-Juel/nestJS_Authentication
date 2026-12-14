@@ -6,6 +6,7 @@ export const AUTH_ROUTES = {
   VERIFY_OTP: 'verify',
   FORGET_PASSWORD: 'forget-password',
   CHANGE_PASSWORD: 'change-password',
+  RESET_PASSWORD: 'reset-password',
   REFRESH_TOKEN: 'refresh-token',
   LOGOUT_ALL: 'logout-all',
   GOOGLE: 'google',

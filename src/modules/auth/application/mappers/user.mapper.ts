@@ -1,35 +1,18 @@
-import {User} from '../../domain/entities/user.entity';
+import type {User} from '../../domain/entities/user.entity';
 import type {AuthUserResult} from '../types/auth-results.type';
 
-export type UserMapperInput = {
-  id: number;
-  email: string;
-  firstName?: string | null;
-  lastName?: string | null;
-  createdAt?: Date;
-};
-
+/** User entity → API response shape. Only public profile fields; never the password or security state. */
 export class UserMapper {
-  static toSignInResponse(user: User | UserMapperInput): AuthUserResult {
-    const email = user instanceof User ? user.email.getValue() : user.email;
-
+  static toSignInResponse(user: User): AuthUserResult {
     return {
       id: user.id,
-      email,
-      firstName: (user.firstName ?? '') || '',
-      lastName: (user.lastName ?? '') || ''
+      email: user.email.getValue(),
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? ''
     };
   }
 
-  static toSignupResponse(user: User | UserMapperInput): AuthUserResult {
-    const email = user instanceof User ? user.email.getValue() : user.email;
-
-    return {
-      id: user.id,
-      email,
-      firstName: (user.firstName ?? '') || '',
-      lastName: (user.lastName ?? '') || '',
-      createdAt: user.createdAt
-    };
+  static toSignupResponse(user: User): AuthUserResult {
+    return {...UserMapper.toSignInResponse(user), createdAt: user.createdAt};
   }
 }

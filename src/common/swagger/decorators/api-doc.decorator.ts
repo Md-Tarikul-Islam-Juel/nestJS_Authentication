@@ -1,6 +1,6 @@
 import {applyDecorators} from '@nestjs/common';
 import {type HttpStatus, type Type} from '@nestjs/common';
-import {ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiResponse} from '@nestjs/swagger';
+import {ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiResponse} from '@nestjs/swagger';
 
 export interface ApiDocResponse {
   status: HttpStatus;
@@ -11,6 +11,8 @@ export interface ApiDocResponse {
 export interface ApiDocOptions {
   summary: string;
   description?: string;
+  /** Route requires `Authorization: Bearer <token>`; shows the lock icon in Swagger UI. */
+  bearerAuth?: boolean;
   body?: Type<unknown>;
   okResponse?: {
     description: string;
@@ -30,6 +32,10 @@ export function ApiDoc(options: ApiDocOptions): MethodDecorator {
       description: options.description
     })
   ];
+
+  if (options.bearerAuth) {
+    decorators.push(ApiBearerAuth());
+  }
 
   if (options.body) {
     decorators.push(ApiBody({type: options.body}));

@@ -17,7 +17,6 @@ import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
 import {OtpService} from '../services/otp.service';
 import {PASSWORD_HASHER_PORT} from '../di-tokens';
 import type {PasswordHasherPort} from '../../domain/ports/password-hasher.port';
-import {UserService} from '../services/user.service';
 import type {SignupResult} from '../types/auth-results.type';
 
 @Injectable()
@@ -29,7 +28,6 @@ export class RegisterUserUseCase {
     private readonly configService: ConfigService,
     @Inject(LOGGER_PORT)
     private readonly logger: LoggerPort,
-    private readonly userService: UserService,
     private readonly otpService: OtpService,
     @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
     @Inject(EMAIL_SERVICE_PORT)
@@ -46,63 +44,48 @@ export class RegisterUserUseCase {
   }
 
   async execute(command: RegisterUserCommand): Promise<SignupResult> {
-    try {
-      const existingUser = await this.userService.findUserByEmail(command.email);
+    const existingUser = await this.userRepository.findByEmailString(command.email);
 
-      if (existingUser && existingUser.verified === true) {
-        this.logger.error({
-          message: AUTH_MESSAGES.USER_ALREADY_EXISTS,
-          details: {email: command.email}
-        });
-
-        throw new EmailAlreadyExistsError(command.email);
-      }
-
-      const hashedPassword = await this.passwordHasher.hash(command.password, this.saltRounds);
-
-      // Transaction boundary via UoW; all persistence goes through the repository port
-      const createdUser = await this.uow.withTransaction(tx =>
-        this.userRepository.withTx(tx).upsertPendingUser({
-          email: command.email,
-          passwordHash: hashedPassword,
-          firstName: command.firstName,
-          lastName: command.lastName,
-          loginSource: LoginSource.DEFAULT,
-          mfaEnabled: command.mfaEnabled || false
-        })
-      );
-
-      await this.sendOtp(createdUser.email.getValue());
-
-      await this.lastActivityService.updateLastActivityInDB(createdUser.id);
-
-      const signupResponseUser = UserMapper.toSignupResponse(createdUser);
-
-      return {
-        success: true,
-        message: `${AUTH_MESSAGES.SIGNUP_SUCCESSFUL} and please ${AUTH_MESSAGES.VERIFY_YOUR_USER}`,
-        data: {
-          user: signupResponseUser,
-          otp: {
-            timeout: this.otpExpireTime,
-            unit: 'mins'
-          }
-        }
-      };
-    } catch (error) {
-      // Log error with full context
+    if (existingUser && existingUser.verified === true) {
       this.logger.error({
-        message: 'Error during user registration',
-        details: {
-          email: command.email,
-          error: error instanceof Error ? error.message : String(error),
-          stack: error instanceof Error ? error.stack : undefined
-        }
+        message: AUTH_MESSAGES.USER_ALREADY_EXISTS,
+        details: {email: command.email}
       });
 
-      // Re-throw domain errors and other exceptions to be handled by the filter
-      throw error;
+      throw new EmailAlreadyExistsError(command.email);
     }
+
+    const hashedPassword = await this.passwordHasher.hash(command.password, this.saltRounds);
+
+    // Transaction boundary via UoW; all persistence goes through the repository port
+    const createdUser = await this.uow.withTransaction(tx =>
+      this.userRepository.withTx(tx).upsertPendingUser({
+        email: command.email,
+        passwordHash: hashedPassword,
+        firstName: command.firstName,
+        lastName: command.lastName,
+        loginSource: LoginSource.DEFAULT,
+        mfaEnabled: command.mfaEnabled || false
+      })
+    );
+
+    await this.sendOtp(createdUser.email.getValue());
+
+    await this.lastActivityService.updateLastActivityInDB(createdUser.id);
+
+    const signupResponseUser = UserMapper.toSignupResponse(createdUser);
+
+    return {
+      success: true,
+      message: `${AUTH_MESSAGES.SIGNUP_SUCCESSFUL} and please ${AUTH_MESSAGES.VERIFY_YOUR_USER}`,
+      data: {
+        user: signupResponseUser,
+        otp: {
+          timeout: this.otpExpireTime,
+          unit: 'mins'
+        }
+      }
+    };
   }
 
   private async sendOtp(email: string): Promise<void> {
