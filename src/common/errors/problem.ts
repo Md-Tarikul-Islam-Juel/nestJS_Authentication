@@ -1,46 +1,45 @@
-export interface ProblemDetails {
-  type: string;
-  title: string;
-  status: number;
-  detail: string;
-  instance?: string;
-  code?: string;
-  errors?: Record<string, string[]>;
+/**
+ * RFC 9457 Problem Details (obsoletes RFC 7807, same shape).
+ * Every error response of the API uses this body with `Content-Type: application/problem+json`.
+ */
+export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
+
+const PROBLEM_TYPE_BASE_URI = 'https://api.example.com/problems';
+
+export interface ProblemFieldError {
+  /** Request field the error refers to (dot path for nested fields). */
+  field?: string;
+  message: string;
 }
 
-export class Problem {
-  static create(status: number, title: string, detail: string, code?: string, errors?: Record<string, string[]>): ProblemDetails {
-    return {
-      type: `https://httpstatus.es/${status}`,
-      title,
-      status,
-      detail,
-      code,
-      errors
-    };
-  }
+export interface ProblemDetails {
+  /** URI identifying the problem type; stable per `code`. */
+  type: string;
+  /** Short summary of the problem type. */
+  title: string;
+  /** HTTP status code. */
+  status: number;
+  /** Explanation of this occurrence (user-safe). */
+  detail: string;
+  /** The request path. */
+  instance: string;
+  /** Extension: machine-readable error code from ERROR_CODES. */
+  code: string;
+  /** Extension: correlates the response with server logs (X-Request-Id). */
+  traceId: string;
+  /** Extension: per-field validation errors. */
+  errors?: ProblemFieldError[];
+}
 
-  static badRequest(detail: string, code?: string, errors?: Record<string, string[]>): ProblemDetails {
-    return this.create(400, 'Bad Request', detail, code, errors);
-  }
+export function problemTypeFor(code: string): string {
+  return `${PROBLEM_TYPE_BASE_URI}/${code.toLowerCase().replace(/_/g, '-')}`;
+}
 
-  static unauthorized(detail: string, code?: string): ProblemDetails {
-    return this.create(401, 'Unauthorized', detail, code);
-  }
-
-  static forbidden(detail: string, code?: string): ProblemDetails {
-    return this.create(403, 'Forbidden', detail, code);
-  }
-
-  static notFound(detail: string, code?: string): ProblemDetails {
-    return this.create(404, 'Not Found', detail, code);
-  }
-
-  static conflict(detail: string, code?: string): ProblemDetails {
-    return this.create(409, 'Conflict', detail, code);
-  }
-
-  static internalServerError(detail: string, code?: string): ProblemDetails {
-    return this.create(500, 'Internal Server Error', detail, code);
-  }
+export function buildProblem(input: Omit<ProblemDetails, 'type'>): ProblemDetails {
+  const {errors, ...rest} = input;
+  return {
+    type: problemTypeFor(input.code),
+    ...rest,
+    ...(errors && errors.length > 0 ? {errors} : {})
+  };
 }

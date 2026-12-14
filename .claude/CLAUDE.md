@@ -4,8 +4,10 @@
 - `interface → application → domain ← infrastructure`; full law auto-loads from `.claude/rules/rule-nestjs-architectural-law.md` when editing `src/**/*.ts`. Patterns: skills `nestjs-*`.
 
 ## Coding Standards
-- Strict TypeScript; Prisma only inside repository adapters.
-- Errors via global `ProblemDetailsFilter` (`/auth/*` → `{success, message}`, others → RFC 7807); domain errors extend `DomainError`.
+- Strict TypeScript; Prisma only inside repository adapters (`*.repository.adapter.ts`) and Prisma mappers.
+- IDs: Snowflake `BigInt` generated in the use case (`nextSnowflakeId()`), serialized as strings in JSON.
+- Naming: `*.usecase.ts`, ports `domain/ports/*.port.ts` ↔ adapters `infrastructure/**/*.adapter.ts`; layers `interface/ → application/ → domain/ ← infrastructure/`.
+- Errors via the global exception filter as RFC 9457 / RFC 7807 Problem Details (`application/problem+json`) on every route; domain errors extend `DomainError` with a code from `ERROR_CODES`.
 - Barrel exports (`index.ts`) at layer boundaries.
 - No tests: never write test files, test configs or test dependencies (no `*.spec.ts`, `*.e2e-spec.ts`, Jest). Verify via `tsc --noEmit`, eslint, `npm run build`.
 
@@ -31,5 +33,4 @@
 - Do NOT spawn subagents, agent pipelines, or workflows unless the user explicitly asks.
 - Read only the files and line ranges needed; prefer targeted search over whole-file or whole-folder reads.
 - Do not scan `.claude/workspaces/` unless the user asks or the task clearly needs it. Access `graphify-out/` only through the `graphify` CLI (see Graph Use).
-- Do not print skill banners.
 - Keep replies short: what changed, how it was verified, what is left.

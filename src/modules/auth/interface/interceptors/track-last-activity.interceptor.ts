@@ -1,5 +1,6 @@
 import {CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor} from '@nestjs/common';
 import {Observable} from 'rxjs';
+import {isValidSnowflakeId} from '@common/utils/snowflake.util';
 import type {Request} from 'express';
 import {LOGGER_PORT} from '../../application/di-tokens';
 import {LastActivityTrackService} from '../../application/services/last-activity-track.service';
@@ -35,7 +36,7 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
   /**
    * Extract user ID from HTTP context
    */
-  private extractUserId(context: ExecutionContext): number | null {
+  private extractUserId(context: ExecutionContext): bigint | null {
     const contextType = context.getType();
 
     try {
@@ -57,7 +58,7 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
   /**
    * Extract user ID from request object
    */
-  private getUserIdFromRequest(request: Request): number | null {
+  private getUserIdFromRequest(request: Request): bigint | null {
     const user = request?.user as {id?: unknown} | undefined;
 
     if (!user) {
@@ -65,7 +66,9 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
     }
 
     // Type-safe user ID extraction
-    const userId = typeof user.id === 'number' ? user.id : null;
+    // Token ids are decimal strings (Snowflake); old tokens may still carry a number
+    const raw = typeof user.id === 'string' || typeof user.id === 'number' ? String(user.id) : null;
+    const userId = raw && isValidSnowflakeId(raw) ? BigInt(raw) : null;
 
     return userId;
   }
@@ -74,7 +77,7 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
    * Track user activity asynchronously (fire and forget)
    * Errors are logged but don't affect the request flow
    */
-  private trackActivityAsync(userId: number): void {
+  private trackActivityAsync(userId: bigint): void {
     this.lastActivityService.updateLastActivityToRedis(userId).catch(error => {
       // Silently fail - activity tracking shouldn't block requests
       this.logger.error('Failed to update last activity', 'TrackLastActivityInterceptor', error instanceof Error ? error.stack : undefined, {

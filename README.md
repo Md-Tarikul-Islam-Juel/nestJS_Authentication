@@ -114,7 +114,7 @@ src/
 │  ├─ data-protection/                           # PII masking
 │  ├─ decorators/
 │  ├─ errors/                                    # DomainError base, error codes, RFC 7807 problem
-│  ├─ filters/problem-details.filter.ts          # The single global HTTP error filter
+│  ├─ filters/global-exception.filter.ts         # The single global error filter (RFC 9457 Problem Details)
 │  ├─ guards/                                    # CSRF, DDoS, geolocation, IP control, throttler proxy
 │  ├─ interceptors/                              # Logging, version deprecation
 │  ├─ observability/

@@ -107,6 +107,14 @@ export class EnvironmentVariables {
   @IsIn(['true', 'false'])
   TRACK_LAST_ACTIVITY_ENABLED?: string;
 
+  // Unique per running instance (0–1023) so Snowflake ids never collide across instances
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1023)
+  SNOWFLAKE_MACHINE_ID?: number;
+
   // Token secrets: auth.config.ts has dev-only fallbacks that are public in the repo,
   // so production must provide real values.
   @ValidateIf(env => env.NODE_ENV === 'production')

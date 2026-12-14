@@ -2,23 +2,7 @@ import {HttpStatus} from '@nestjs/common';
 import {type ApiDocOptions} from '@common/swagger/decorators';
 import {AUTH_ROUTES} from '@modules/_shared/constants';
 import {ChangePasswordDto, ForgetPasswordDto, ResendDto, ResetPasswordDto, SigninDto, SignupDto, VerificationDto} from '../dto/request';
-import {
-  ChangePasswordErrorResponseDto,
-  ChangePasswordSuccessResponseDto,
-  ChangePasswordUnverifiedResponseDto,
-  ForgetPasswordErrorResponseDto,
-  ForgetPasswordSuccessResponseDto,
-  LogoutResponseDto,
-  RefreshTokenSuccessResponseDto,
-  ResendErrorResponseDto,
-  ResendSuccessResponseDto,
-  SigninSuccessResponseDto,
-  SigninUnauthorizedResponseDto,
-  SigninUserUnverifiedResponseDto,
-  SignupSuccessResponseDto,
-  SignupUserAlreadyExistResponseDto,
-  VerificationErrorResponseDto
-} from '../dto/response';
+import {OtpSentResponseDto, RegisterResponseDto, SessionResponseDto, SignInResponseDto, TokensResponseDto} from '../dto/response';
 
 /**
  * OpenAPI documentation for AuthController endpoints.
@@ -28,9 +12,9 @@ export const authSwagger = {
   signup: {
     summary: 'Sign up user',
     body: SignupDto,
-    createdResponse: {description: 'Sign up success', type: SignupSuccessResponseDto},
+    createdResponse: {description: 'User created (unverified); an OTP was emailed', type: RegisterResponseDto},
     responses: [
-      {status: HttpStatus.CONFLICT, description: 'User already exist', type: SignupUserAlreadyExistResponseDto},
+      {status: HttpStatus.CONFLICT, description: 'User already exist'},
       {status: HttpStatus.TOO_MANY_REQUESTS, description: 'Rate limit exceeded'}
     ]
   },
@@ -38,10 +22,10 @@ export const authSwagger = {
   signin: {
     summary: 'Sign in user',
     body: SigninDto,
-    okResponse: {description: 'Sign in success', type: SigninSuccessResponseDto},
+    okResponse: {description: 'Session opened, or MFA challenge (`mfa`) for MFA users', type: SignInResponseDto},
     responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'Invalid credentials', type: SigninUnauthorizedResponseDto},
-      {status: HttpStatus.FORBIDDEN, description: 'Unverified user', type: SigninUserUnverifiedResponseDto},
+      {status: HttpStatus.UNAUTHORIZED, description: 'Invalid credentials'},
+      {status: HttpStatus.FORBIDDEN, description: 'Unverified user'},
       {status: HttpStatus.NOT_FOUND, description: 'User not found'},
       {status: HttpStatus.TOO_MANY_REQUESTS, description: 'Rate limit exceeded'}
     ]
@@ -50,9 +34,10 @@ export const authSwagger = {
   verificationOtp: {
     summary: 'Verify OTP',
     body: VerificationDto,
-    okResponse: {description: 'OTP verification success', type: SigninSuccessResponseDto},
+    okResponse: {description: 'OTP verified; session opened', type: SessionResponseDto},
     responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'Invalid or expired OTP, or account locked', type: VerificationErrorResponseDto},
+      {status: HttpStatus.UNAUTHORIZED, description: 'Invalid or expired OTP'},
+      {status: HttpStatus.FORBIDDEN, description: 'Account temporarily locked after too many failed OTP attempts'},
       {status: HttpStatus.TOO_MANY_REQUESTS, description: 'Rate limit exceeded'}
     ]
   },
@@ -60,10 +45,10 @@ export const authSwagger = {
   resend: {
     summary: 'Resend OTP email',
     body: ResendDto,
-    okResponse: {description: 'OTP email sent successfully', type: ResendSuccessResponseDto},
+    okResponse: {description: 'OTP email sent', type: OtpSentResponseDto},
     responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'Account locked', type: ResendErrorResponseDto},
-      {status: HttpStatus.SERVICE_UNAVAILABLE, description: 'OTP could not be stored or sent', type: ResendErrorResponseDto},
+      {status: HttpStatus.FORBIDDEN, description: 'Account temporarily locked'},
+      {status: HttpStatus.SERVICE_UNAVAILABLE, description: 'OTP could not be stored or sent'},
       {status: HttpStatus.TOO_MANY_REQUESTS, description: 'Rate limit exceeded'}
     ]
   },
@@ -78,10 +63,10 @@ export const authSwagger = {
          All existing sessions are signed out.
     `,
     body: ForgetPasswordDto,
-    okResponse: {description: 'OTP email sent successfully', type: ForgetPasswordSuccessResponseDto},
+    okResponse: {description: 'If the account exists, an OTP email was sent', type: OtpSentResponseDto},
     responses: [
-      {status: HttpStatus.NOT_FOUND, description: 'User not found', type: ForgetPasswordErrorResponseDto},
-      {status: HttpStatus.INTERNAL_SERVER_ERROR, description: 'OTP email sending failed', type: ForgetPasswordErrorResponseDto},
+      {status: HttpStatus.NOT_FOUND, description: 'User not found'},
+      {status: HttpStatus.SERVICE_UNAVAILABLE, description: 'OTP email could not be sent'},
       {status: HttpStatus.TOO_MANY_REQUESTS, description: 'Rate limit exceeded'}
     ]
   },
@@ -90,9 +75,10 @@ export const authSwagger = {
     summary: 'Reset a forgotten password with the emailed OTP',
     description: 'Verifies the OTP from forget-password, sets the new password and signs the user out of every device.',
     body: ResetPasswordDto,
-    okResponse: {description: 'Password reset successfully', type: ChangePasswordSuccessResponseDto},
+    noContentResponse: {description: 'Password reset; all sessions signed out'},
     responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'Invalid or expired OTP, or account locked'},
+      {status: HttpStatus.UNAUTHORIZED, description: 'Invalid or expired OTP'},
+      {status: HttpStatus.FORBIDDEN, description: 'Account temporarily locked after too many failed OTP attempts'},
       {status: HttpStatus.TOO_MANY_REQUESTS, description: 'Rate limit exceeded'}
     ]
   },
@@ -102,10 +88,10 @@ export const authSwagger = {
     description: 'Requires the current password. For a forgotten password use reset-password.',
     bearerAuth: true,
     body: ChangePasswordDto,
-    okResponse: {description: 'Password changed successfully', type: ChangePasswordSuccessResponseDto},
+    noContentResponse: {description: 'Password changed'},
     responses: [
-      {status: HttpStatus.UNAUTHORIZED, description: 'Missing/invalid token, or old password wrong / reused', type: ChangePasswordErrorResponseDto},
-      {status: HttpStatus.FORBIDDEN, description: 'Unverified user', type: ChangePasswordUnverifiedResponseDto},
+      {status: HttpStatus.UNAUTHORIZED, description: 'Missing/invalid token, or old password wrong / reused'},
+      {status: HttpStatus.FORBIDDEN, description: 'Unverified user'},
       {status: HttpStatus.NOT_FOUND, description: 'User not found'}
     ]
   },
@@ -114,7 +100,7 @@ export const authSwagger = {
     summary: 'Refresh access token',
     description: 'Send the refresh token as `Authorization: Bearer <refreshToken>`. The refresh token is rotated on every call.',
     bearerAuth: true,
-    okResponse: {description: 'Access token refreshed successfully', type: RefreshTokenSuccessResponseDto},
+    okResponse: {description: 'New access + refresh token pair (refresh token rotated)', type: TokensResponseDto},
     responses: [
       {status: HttpStatus.UNAUTHORIZED, description: 'Missing, invalid, revoked or reused refresh token'},
       {status: HttpStatus.FORBIDDEN, description: 'Unverified user'},
@@ -131,7 +117,7 @@ export const authSwagger = {
   googleAuthRedirect: {
     summary: 'Google OAuth callback',
     description: 'Handles the callback after Google authentication.',
-    okResponse: {description: 'Authentication successful, returns user data and tokens', type: SigninSuccessResponseDto},
+    okResponse: {description: 'Session opened', type: SessionResponseDto},
     responses: [{status: HttpStatus.UNAUTHORIZED, description: 'Authentication failed due to invalid or expired credentials.'}]
   },
 
@@ -144,14 +130,14 @@ export const authSwagger = {
   facebookAuthRedirect: {
     summary: 'Facebook OAuth callback',
     description: 'Handles the callback after Facebook authentication.',
-    okResponse: {description: 'Authentication successful, returns user data and tokens', type: SigninSuccessResponseDto},
+    okResponse: {description: 'Session opened', type: SessionResponseDto},
     responses: [{status: HttpStatus.UNAUTHORIZED, description: 'Authentication failed due to invalid or expired credentials.'}]
   },
 
   logout: {
     summary: 'Logout user from all devices',
     bearerAuth: true,
-    okResponse: {description: 'User logged out successfully', type: LogoutResponseDto},
+    noContentResponse: {description: 'All sessions revoked'},
     responses: [
       {status: HttpStatus.UNAUTHORIZED, description: 'Missing or invalid access token'},
       {status: HttpStatus.NOT_FOUND, description: 'User not found'}

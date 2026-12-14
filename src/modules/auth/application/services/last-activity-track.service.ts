@@ -31,13 +31,13 @@ export class LastActivityTrackService {
     this.isEnabled = configService.getOrThrow<boolean>('authConfig.lastActivity.enabled');
   }
 
-  async updateLastActivityToRedis(userId: number): Promise<void> {
+  async updateLastActivityToRedis(userId: bigint): Promise<void> {
     if (!this.isEnabled) return;
     const now = new Date().toISOString();
     await this.activityCache.set(`${this.redisKey}:${userId}`, now, this.TTL);
   }
 
-  async updateLastActivityInDB(userId: number): Promise<void> {
+  async updateLastActivityInDB(userId: bigint): Promise<void> {
     if (!this.isEnabled) return;
     try {
       const user = await this.userRepository.findById(userId);
@@ -63,7 +63,7 @@ export class LastActivityTrackService {
     const keys = await this.activityCache.keys(`${this.redisKey}:*`);
 
     for (const key of keys) {
-      const userId = parseInt(key.split(':')[1], 10);
+      const userId = BigInt(key.split(':')[1]);
       const lastActiveTime = await this.activityCache.get(key);
 
       if (lastActiveTime) {

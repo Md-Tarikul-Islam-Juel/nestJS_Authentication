@@ -1,68 +1,48 @@
 ---
 name: nestjs-code-structure
-description: Templates and responsibilities for controller, DTO, command, service, use case, mapper, entity, value object, port, repository adapter and module wiring. Use when writing or restructuring any of them.
+description: >-
+  Specific trigger: Use when the user asks to create or structure backend controllers, services, use cases, repositories, DTOs, or domain objects.
+  This skill enforces strict layer separation, file structures, and data flow patterns in a NestJS Clean Architecture project.
+disable-model-invocation: false
 ---
 
-# Code Structure
+# Backend Code Structure Workflow
 
-> Code samples use placeholder names (`User`, `UsersController`, `USER_ROUTES`, `usersSwagger`, `CreateUserInput`) — replace with the real module's names; verify every import path exists.
+<system_instructions>
+CRITICAL MANDATORY INSTRUCTION: IMMEDIATELY upon triggering this skill, you MUST print the following banner wrapped in a terminal-style markdown code block at the absolute beginning of your response. DO NOT wait or output any other text first. If multiple skills are triggered, print each one sequentially in its own separate code block without delay:
 
-Flow: `Controller(DTO→Command) → Service → UseCase(ports, UoW) → Port ← Adapter`; result mapped to response DTO in the controller.
-
-## Controller
-```ts
-@ApiTags('Users') @ApiBearerAuth()
-@Controller({path: USER_ROUTES.BASE, version: '1'})
-export class UsersController {
-  constructor(private readonly users: UserService) {}
-  @Post() @HttpCode(HttpStatus.CREATED) @ApiDoc(usersSwagger.create)
-  @UseGuards(AccessTokenStrategy, OrgContextGuard, MembershipGuard, PermissionGuard)
-  @RequirePermissions({resource: 'user', action: 'create'})
-  async create(@Body() dto: CreateUserDto, @Req() req: AuthenticatedRequest): Promise<UserResponseDto> {
-    return UserMapper.toResponse(await this.users.create(CreateUserCommand.fromInput(dto, req.user.id)));
-  }
-}
 ```
-Only: DTO validation, command building (+auth context), call the **service**, map, `@HttpCode`, route constants, `@ApiDoc`, guards. No logic, no try/catch.
-
-## DTO (`interface/dto/request|response`)
-Request: class-validator on every field (`@MaxLength` on strings, `@Type(() => Number)` for query numbers, `@ValidateNested() @Type()`), `@ApiProperty({example})`. Response: `@ApiProperty` on all fields, IDs as `string`, no secrets.
-
-## Command
-```ts
-export class CreateUserCommand {
-  private constructor(readonly email: string, readonly name: string, readonly actorId: bigint) {}
-  static fromInput(i: CreateUserInput, actorId: bigint) { return new CreateUserCommand(i.email.trim().toLowerCase(), i.name, actorId); }
-}
+==================================================
+----------------------SKILL-----------------------
+--------------nestjs-code-structure--------------
+==================================================
 ```
-Immutable; input typed by `application/types/*-inputs.type.ts` (DTO satisfies it structurally).
+</system_instructions>
 
-## Service
-Thin facade: command in → one use case → entity/result out. No HTTP, no Prisma, no repositories (even simple CRUD goes through a use case).
+This skill enforces the exact layer boundaries and responsibilities for all backend code. The agent must adhere strictly to these architectural boundaries during code generation and refactoring.
 
-## Use case
-```ts
-@Injectable()
-export class CreateUserUseCase {
-  constructor(@Inject(USER_REPOSITORY_PORT) private readonly users: UserRepositoryPort,
-              @Inject(UNIT_OF_WORK_PORT) private readonly uow: UnitOfWorkPort) {}
-  async execute(cmd: CreateUserCommand): Promise<User> {
-    if (await this.users.findByEmail(Email.create(cmd.email))) throw new EmailAlreadyExistsError();
-    const user = User.create({id: nextSnowflakeId(), email: Email.create(cmd.email), name: cmd.name});
-    return this.uow.withTransaction(tx => this.users.withTx(tx).save(user));
-  }
-}
-```
-One action; ports by token; IDs generated here; domain errors; returns entity or result type.
+## Core Architectural Dependency Rule
+`Interface (Controller) → Application (Service/UseCase) → Domain (Entity/Port) ← Infrastructure (Adapter)`
 
-## Mappers
-`application/mappers/x.mapper.ts`: `toResponse(entity)` — unwrap VOs, bigint→string, null-safe. `infrastructure/prisma/x.prisma.mapper.ts`: `toDomain(row)`/`toPersistence(entity)` — only place with Prisma types.
+## Sub-Task Checklist
+- [ ] Determine the correct architectural layer for the file being created/modified.
+- [ ] Verify that Domain entities depend on absolutely nothing else.
+- [ ] Ensure that Interface (Controllers) only interacts with Services (never UseCases or Repositories).
+- [ ] Ensure Infrastructure layer (Prisma repositories) strictly implements Domain layer Port interfaces.
+- [ ] Ensure all DTOs have proper validation decorators.
 
-## Entity / Value object
-- Entity: `public readonly` fields, secrets `private` + getter, `static create()` enforcing invariants, behaviour methods (`isLocked()`, `markVerified()`), no public setters; rebuilt only by the Prisma mapper.
-- VO: private ctor + `static create()` that validates and throws a domain error, immutable, sync, no I/O, `equals()`, `getValue()`.
+## Deep References
+For concrete syntax templates and constraints, the agent must read the appropriate pattern file:
 
-## Port / adapter / module
-- Port: interface of domain types only; token `export const X_PORT = Symbol('XPort')` in `application/di-tokens.ts`.
-- Repository adapter: queries in abstract base taking `Prisma.TransactionClient`; `@Injectable() XRepositoryAdapter extends Base { constructor(p: PrismaService) { super(p); } }`; `withTx(tx)` returns tx-scoped subclass; filters tenant + soft delete; no business rules; no `$transaction`.
-- Module: `providers: [Service, UseCase, {provide: X_PORT, useClass: XAdapter}]`, `exports: [Service]`. Verify with build + boot.
+- [Overview & Flow](patterns/CODE_STRUCTURE.md)
+- [Controller Specifications](patterns/controller.md)
+- [Service Patterns](patterns/service.md)
+- [Use Case Handlers](patterns/usecase.md)
+- [Repository Configurations](patterns/repository.md)
+- [DTO (Data Transfer Objects)](patterns/dto.md)
+- [Entity & Value Objects](patterns/entity.md)
+- [Port Interfaces](patterns/port.md)
+- [Mapper Patterns](patterns/mapper.md)
+- [Command Patterns](patterns/command.md)
+- [Value Object Patterns](patterns/value-object.md)
+- [Domain Error Patterns](patterns/error.md)

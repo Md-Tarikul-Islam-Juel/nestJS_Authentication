@@ -1,6 +1,19 @@
 import {type Request, type Response, type NextFunction} from 'express';
+import {randomUUID} from 'crypto';
+import {ERROR_CODES} from '@common/errors/error-codes';
+import {buildProblem, PROBLEM_CONTENT_TYPE} from '@common/errors/problem';
 import {type LoggerService} from '../observability/logger/logger.service';
 import {type RedisService} from '@platform/redis/redis.service';
+
+/** 429 as RFC 9457 Problem Details (this middleware runs before Nest's exception filter). */
+function sendTooManyRequests(req: Request, res: Response, retryAfterSeconds: number, detail: string): void {
+  const header = req.headers['x-request-id'];
+  const traceId = (Array.isArray(header) ? header[0] : header) ?? randomUUID();
+  const body = buildProblem({title: 'Too Many Requests', status: 429, detail, instance: req.originalUrl, code: ERROR_CODES.RATE_LIMITED, traceId});
+  res.setHeader('Retry-After', retryAfterSeconds.toString());
+  res.setHeader('X-Request-Id', traceId);
+  res.status(429).type(PROBLEM_CONTENT_TYPE).send(JSON.stringify(body));
+}
 
 export interface AdaptiveRateLimiterOptions {
   keyPrefix: string;
@@ -70,12 +83,7 @@ export function createAdaptiveRateLimiter(
       const existingBlockTtl = await redisService.ttl(blockKey);
       if (existingBlockTtl && existingBlockTtl > 0) {
         const retryAfter = existingBlockTtl;
-        res.setHeader('Retry-After', retryAfter.toString());
-        res.status(429).json({
-          success: false,
-          message: config.blockResponseMessage,
-          retryAfterSeconds: retryAfter
-        });
+        sendTooManyRequests(req, res, retryAfter, config.blockResponseMessage ?? 'Rate limit exceeded');
         return;
       }
 
@@ -94,12 +102,7 @@ export function createAdaptiveRateLimiter(
 
       if (currentCount > config.maxRequests) {
         await redisService.set(blockKey, '1', blockSeconds);
-        res.setHeader('Retry-After', blockSeconds.toString());
-        res.status(429).json({
-          success: false,
-          message: config.blockResponseMessage,
-          retryAfterSeconds: blockSeconds
-        });
+        sendTooManyRequests(req, res, blockSeconds, config.blockResponseMessage ?? 'Rate limit exceeded');
         return;
       }
 

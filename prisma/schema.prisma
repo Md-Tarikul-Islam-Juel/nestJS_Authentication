@@ -7,7 +7,7 @@ datasource db {
 }
 
 model User {
-  id Int @id @default(autoincrement())
+  id BigInt @id // Snowflake id, generated in the use case (nextSnowflakeId)
 
   // PII: Personally Identifiable Information - requires masking in logs
   email     String  @unique // PII

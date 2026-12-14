@@ -184,7 +184,7 @@ export class LoggerService implements NestLoggerService {
   /**
    * Get context from call stack
    * Returns format: "ClassName.methodName()"
-   * Example: "SignInUseCase.execute()" or "ProblemDetailsFilter.handleDomainError()"
+   * Example: "SignInUseCase.execute()" or "GlobalExceptionFilter.catch()"
    */
   private getContext(depth: number = 4): string {
     try {
@@ -198,7 +198,7 @@ export class LoggerService implements NestLoggerService {
 
       // Match format: "at ClassName.methodName (...)"
       // Example: "at SignInUseCase.execute (/Users/.../sign-in.use-case.ts:42:10)"
-      // Example: "at ProblemDetailsFilter.handleDomainError (/Users/.../problem-details.filter.ts:123:45)"
+      // Example: "at GlobalExceptionFilter.catch (/Users/.../global-exception.filter.ts:60:10)"
       const match = methodLine.match(/at\s+(\w+)\.(\w+)\s+/);
       if (match && match[1] && match[2]) {
         const [, className, methodName] = match;
@@ -464,6 +464,14 @@ export class LoggerService implements NestLoggerService {
   private maskPiiInValue(value: unknown): unknown {
     if (value === null || value === undefined) {
       return value;
+    }
+
+    // Snowflake ids are bigint: JSON.stringify throws on bigint, so log them as decimal strings
+    if (typeof value === 'bigint') {
+      return value.toString();
+    }
+    if (typeof value === 'object' && !(value instanceof Date) && !(value instanceof Error)) {
+      value = JSON.parse(JSON.stringify(value, (_key, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)));
     }
 
     // Handle arrays

@@ -1,6 +1,6 @@
 import type {VerifyOtpInput} from '../types/auth-inputs.type';
 export class VerifyOtpCommand {
-  constructor(
+  private constructor(
     public readonly email: string,
     public readonly otp: string
   ) {}

@@ -1,7 +1,8 @@
+/** Revoke every session of the given user. */
 export class LogoutAllDevicesCommand {
-  private constructor(public readonly userId: number) {}
+  private constructor(public readonly userId: bigint) {}
 
-  static forUser(userId: number): LogoutAllDevicesCommand {
-    return new LogoutAllDevicesCommand(userId);
+  static fromInput(input: {userId: bigint}): LogoutAllDevicesCommand {
+    return new LogoutAllDevicesCommand(input.userId);
   }
 }

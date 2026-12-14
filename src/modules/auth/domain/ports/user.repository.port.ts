@@ -13,6 +13,8 @@ export type TransactionHandle = unknown;
  * Data needed to create (or reset) an unverified user during sign-up.
  */
 export interface PendingUserData {
+  /** Snowflake id used only when a new row is created. */
+  id: bigint;
   email: string;
   passwordHash: string;
   firstName?: string;
@@ -29,11 +31,11 @@ export interface PendingUserData {
 export interface UserRepositoryPort {
   findByEmail(email: Email): Promise<User | null>;
   findByEmailString(email: string): Promise<User | null>; // Convenience method for string emails
-  findById(id: number): Promise<User | null>;
+  findById(id: bigint): Promise<User | null>;
   save(user: User): Promise<User>;
   update(user: User): Promise<User>;
-  delete(id: number): Promise<void>; // Soft delete (sets deletedAt)
-  hardDelete(id: number): Promise<void>; // Permanent delete (removes record)
+  delete(id: bigint): Promise<void>; // Soft delete (sets deletedAt)
+  hardDelete(id: bigint): Promise<void>; // Permanent delete (removes record)
 
   /**
    * Create an unverified user, or reset an existing unverified user with the same email.
@@ -42,14 +44,14 @@ export interface UserRepositoryPort {
   upsertPendingUser(data: PendingUserData): Promise<User>;
 
   // Partial update methods for common operations
-  updateVerificationStatus(id: number, verified: boolean): Promise<User>;
-  updateForgotPasswordStatus(id: number, isForgetPassword: boolean): Promise<User>;
+  updateVerificationStatus(id: bigint, verified: boolean): Promise<User>;
+  updateForgotPasswordStatus(id: bigint, isForgetPassword: boolean): Promise<User>;
   /** Store a new password hash and clear the forget-password flag. Active (non-deleted) users only. */
-  updatePassword(id: number, hashedPassword: string): Promise<User>;
-  updateLogoutPin(id: number, logoutPin: string): Promise<User>;
-  updateLastActivityAt(id: number, lastActivityAt: Date): Promise<User>;
-  updateOtpAttempts(id: number, failedOtpAttempts: number, accountLockedUntil: Date | null): Promise<User>;
-  getLogoutPin(id: number): Promise<string | null>;
+  updatePassword(id: bigint, hashedPassword: string): Promise<User>;
+  updateLogoutPin(id: bigint, logoutPin: string): Promise<User>;
+  updateLastActivityAt(id: bigint, lastActivityAt: Date): Promise<User>;
+  updateOtpAttempts(id: bigint, failedOtpAttempts: number, accountLockedUntil: Date | null): Promise<User>;
+  getLogoutPin(id: bigint): Promise<string | null>;
 
   /**
    * Returns a transaction-scoped repository bound to the provided transaction handle

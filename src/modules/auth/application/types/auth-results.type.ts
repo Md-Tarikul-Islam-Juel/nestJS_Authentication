@@ -1,60 +1,27 @@
+import type {User} from '../../domain/entities/user.entity';
 import type {Tokens} from '../../domain/ports/jwt-service.port';
 
 /**
- * Application-layer result contracts.
- *
- * Use cases return these plain shapes; the interface layer (HTTP/GraphQL DTOs)
- * is structurally compatible with them, so the application layer never depends
- * on presentation classes (Clean Architecture: dependencies point inward).
+ * What use cases return: domain entities plus the extra data an action produces.
+ * Controllers turn them into response DTOs with the mappers in `application/mappers`.
  */
 
-export interface AuthUserResult {
-  id: number;
-  email: string;
-  firstName: string;
-  lastName: string;
-  createdAt?: Date;
-}
-
-export interface OtpInfoResult {
-  timeout: number;
-  unit: string;
-}
-
-interface BaseResult {
-  success: boolean;
-  message: string;
-}
-
-export interface SignupResult extends BaseResult {
-  data: {
-    user: AuthUserResult;
-    otp?: OtpInfoResult;
-  };
-}
-
-export interface SignInResult extends BaseResult {
-  tokens?: Tokens;
-  data?: {
-    user: AuthUserResult;
-  };
-  mfa?: {
-    enabled: boolean;
-    type: string;
-  };
-}
-
-export interface OtpSentResult extends BaseResult {
-  data: {
-    otp: OtpInfoResult;
-  };
-}
-
-/** Result of change-password and reset-password. */
-export type PasswordUpdatedResult = BaseResult;
-
-export type LogoutResult = BaseResult;
-
-export interface RefreshTokenResult extends BaseResult {
+/** A signed-in session. */
+export interface SessionResult {
+  user: User;
   tokens: Tokens;
+}
+
+/** Sign-in either opens a session or (MFA users) sends an OTP to finish through verify-otp. */
+export type SignInResult = ({kind: 'session'} & SessionResult) | {kind: 'mfa-required'; user: User; otpExpiresInMinutes: number};
+
+/** Registration creates an unverified user and emails an OTP. */
+export interface RegisterResult {
+  user: User;
+  otpExpiresInMinutes: number;
+}
+
+/** An OTP was (or, for unknown emails, appears to have been) sent. */
+export interface OtpSentResult {
+  otpExpiresInMinutes: number;
 }

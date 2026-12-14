@@ -52,7 +52,7 @@ export class OtpService {
     const user = await this.userRepository.findByEmailString(email);
 
     if (!user) {
-      throw new UserNotFoundError(email);
+      throw new UserNotFoundError();
     }
 
     if (user.accountLockedUntil && new Date() < user.accountLockedUntil) {

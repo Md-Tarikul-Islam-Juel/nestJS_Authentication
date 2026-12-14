@@ -55,7 +55,8 @@ export class CsrfGuard implements CanActivate {
     }
 
     // Extract user ID from JWT token (set by AccessTokenGuard)
-    const userId = (request.user as {id?: number} | undefined)?.id;
+    const rawId = (request.user as {id?: string | number} | undefined)?.id;
+    const userId = rawId === undefined ? undefined : String(rawId);
     if (!userId) {
       throw new UnauthorizedException('User not authenticated');
     }
@@ -78,7 +79,7 @@ export class CsrfGuard implements CanActivate {
   /**
    * Generate a new CSRF token for a user
    */
-  async generateToken(userId: number): Promise<string> {
+  async generateToken(userId: string): Promise<string> {
     const token = crypto.randomBytes(32).toString('hex');
     const key = this.getRedisKey(userId);
 
@@ -91,7 +92,7 @@ export class CsrfGuard implements CanActivate {
   /**
    * Validate CSRF token
    */
-  private async validateToken(userId: number, token: string): Promise<boolean> {
+  private async validateToken(userId: string, token: string): Promise<boolean> {
     const key = this.getRedisKey(userId);
     const storedToken = await this.redis.get(key);
 
@@ -106,7 +107,7 @@ export class CsrfGuard implements CanActivate {
   /**
    * Revoke CSRF token (e.g., on logout)
    */
-  async revokeToken(userId: number): Promise<void> {
+  async revokeToken(userId: string): Promise<void> {
     const key = this.getRedisKey(userId);
     await this.redis.del(key);
   }
@@ -114,7 +115,7 @@ export class CsrfGuard implements CanActivate {
   /**
    * Get Redis key for user's CSRF token
    */
-  private getRedisKey(userId: number): string {
+  private getRedisKey(userId: string): string {
     return `csrf:token:${userId}`;
   }
 

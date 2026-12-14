@@ -3,6 +3,17 @@ name: nestjs-circular-dependency-resolver
 description: Diagnose, fix and prevent circular dependencies - DI/module cycles, ESM import cycles ("before initialization"), barrel loops, forwardRef. Use on any cycle or "can't resolve dependencies" error.
 ---
 
+<system_instructions>
+CRITICAL MANDATORY INSTRUCTION: IMMEDIATELY upon triggering this skill, you MUST print the following banner wrapped in a terminal-style markdown code block at the absolute beginning of your response. DO NOT wait or output any other text first. If multiple skills are triggered, print each one sequentially in its own separate code block without delay:
+
+```
+==================================================
+----------------------SKILL-----------------------
+-------nestjs-circular-dependency-resolver--------
+==================================================
+```
+</system_instructions>
+
 # Circular Dependency Resolver
 
 > Code samples use placeholder names (`A`, `B`, `Svc`, `TOKEN`) — replace with the real module's names; verify every import path exists.

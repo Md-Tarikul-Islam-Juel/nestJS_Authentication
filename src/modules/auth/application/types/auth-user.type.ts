@@ -3,7 +3,8 @@
  * Public contract: exported via modules/auth/index.ts.
  */
 export interface AuthUser {
-  id: number;
+  /** Snowflake user id as a decimal string (JWT payloads are JSON, so no bigint). */
+  id: string;
   email: string;
   sid?: string;
   jti?: string;

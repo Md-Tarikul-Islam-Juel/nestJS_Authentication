@@ -3,6 +3,17 @@ name: nestjs-permission-role
 description: Organization-scoped RBAC in src/common/rbac - roles, permissions (resource.action.scope), groups, ALLOW/DENY overrides, resolution, guards/decorators, invariants. Use for any authorization, role or permission work.
 ---
 
+<system_instructions>
+CRITICAL MANDATORY INSTRUCTION: IMMEDIATELY upon triggering this skill, you MUST print the following banner wrapped in a terminal-style markdown code block at the absolute beginning of your response. DO NOT wait or output any other text first. If multiple skills are triggered, print each one sequentially in its own separate code block without delay:
+
+```
+==================================================
+----------------------SKILL-----------------------
+--------------nestjs-permission-role--------------
+==================================================
+```
+</system_instructions>
+
 # Permissions & Roles
 
 > **If the files/utilities named here don't exist in the current repo:** treat this skill as the spec — create them exactly as described (same paths, names, signatures) instead of inventing alternatives; never import a path you haven't verified exists.

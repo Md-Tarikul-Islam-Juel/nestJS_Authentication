@@ -13,24 +13,24 @@ export class UserSessionIndexAdapter implements UserSessionIndexPort {
     private readonly redis: RedisService
   ) {}
 
-  async addSession(userId: number, sessionId: string, ttlSeconds: number): Promise<void> {
+  async addSession(userId: bigint, sessionId: string, ttlSeconds: number): Promise<void> {
     await this.redis.set(this.memberKey(userId, sessionId), '1', ttlSeconds);
   }
 
-  async listSessions(userId: number): Promise<string[]> {
+  async listSessions(userId: bigint): Promise<string[]> {
     const keys = await this.redis.keys(this.memberKey(userId, '*'));
     return keys.map(k => k.substring(k.lastIndexOf(':') + 1));
   }
 
-  getAllSessions(userId: number): Promise<string[]> {
+  getAllSessions(userId: bigint): Promise<string[]> {
     return this.listSessions(userId);
   }
 
-  async removeSession(userId: number, sessionId: string): Promise<void> {
+  async removeSession(userId: bigint, sessionId: string): Promise<void> {
     await this.redis.del(this.memberKey(userId, sessionId));
   }
 
-  async revokeAll(userId: number, allowlistKeyForSid: (sid: string) => string): Promise<number> {
+  async revokeAll(userId: bigint, allowlistKeyForSid: (sid: string) => string): Promise<number> {
     const sids = await this.listSessions(userId);
     for (const sid of sids) {
       await this.redis.del(allowlistKeyForSid(sid));
@@ -39,7 +39,7 @@ export class UserSessionIndexAdapter implements UserSessionIndexPort {
     return sids.length;
   }
 
-  private memberKey(userId: number, sessionId: string): string {
+  private memberKey(userId: bigint, sessionId: string): string {
     const prefix = this.configService.get<string>('authConfig.token.redis.prefix') || 'auth:';
     return `${prefix}user:${userId}:session:${sessionId}`;
   }

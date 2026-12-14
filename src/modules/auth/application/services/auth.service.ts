@@ -1,32 +1,30 @@
 import {Injectable} from '@nestjs/common';
-import {ChangePasswordCommand} from '../commands/change-password.command';
-import {ForgetPasswordCommand} from '../commands/forget-password.command';
-import {LogoutAllDevicesCommand} from '../commands/logout-all-devices.command';
-import {OAuthSignInCommand} from '../commands/oauth-sign-in.command';
-import {RefreshTokenCommand} from '../commands/refresh-token.command';
-import {RegisterUserCommand} from '../commands/register-user.command';
-import {ResendOtpCommand} from '../commands/resend-otp.command';
-import {ResetPasswordCommand} from '../commands/reset-password.command';
-import {SignInCommand} from '../commands/sign-in.command';
-import {VerifyOtpCommand} from '../commands/verify-otp.command';
-import type {ChangePasswordInput, EmailInput, ResetPasswordInput, SignInInput, SignupInput, VerifyOtpInput} from '../types/auth-inputs.type';
-import type {LogoutResult, OtpSentResult, PasswordUpdatedResult, RefreshTokenResult, SignInResult, SignupResult} from '../types/auth-results.type';
-import type {OAuthUser} from '../types/auth.types';
-import type {AuthUser} from '../types/auth-user.type';
-import {ChangePasswordUseCase} from '../use-cases/change-password.use-case';
-import {ForgetPasswordUseCase} from '../use-cases/forget-password.use-case';
-import {LogoutAllDevicesUseCase} from '../use-cases/logout-all-devices.use-case';
-import {OAuthSignInUseCase} from '../use-cases/oauth-sign-in.use-case';
-import {RefreshTokenUseCase} from '../use-cases/refresh-token.use-case';
-import {RegisterUserUseCase} from '../use-cases/register-user.use-case';
-import {ResendOtpUseCase} from '../use-cases/resend-otp.use-case';
-import {ResetPasswordUseCase} from '../use-cases/reset-password.use-case';
-import {SignInUseCase} from '../use-cases/sign-in.use-case';
-import {VerifyOtpUseCase} from '../use-cases/verify-otp.use-case';
+import type {ChangePasswordCommand} from '../commands/change-password.command';
+import type {ForgetPasswordCommand} from '../commands/forget-password.command';
+import type {LogoutAllDevicesCommand} from '../commands/logout-all-devices.command';
+import type {OAuthSignInCommand} from '../commands/oauth-sign-in.command';
+import type {RefreshTokenCommand} from '../commands/refresh-token.command';
+import type {RegisterUserCommand} from '../commands/register-user.command';
+import type {ResendOtpCommand} from '../commands/resend-otp.command';
+import type {ResetPasswordCommand} from '../commands/reset-password.command';
+import type {SignInCommand} from '../commands/sign-in.command';
+import type {VerifyOtpCommand} from '../commands/verify-otp.command';
+import type {Tokens} from '../../domain/ports/jwt-service.port';
+import type {OtpSentResult, RegisterResult, SessionResult, SignInResult} from '../types/auth-results.type';
+import {ChangePasswordUseCase} from '../use-cases/change-password.usecase';
+import {ForgetPasswordUseCase} from '../use-cases/forget-password.usecase';
+import {LogoutAllDevicesUseCase} from '../use-cases/logout-all-devices.usecase';
+import {OAuthSignInUseCase} from '../use-cases/oauth-sign-in.usecase';
+import {RefreshTokenUseCase} from '../use-cases/refresh-token.usecase';
+import {RegisterUserUseCase} from '../use-cases/register-user.usecase';
+import {ResendOtpUseCase} from '../use-cases/resend-otp.usecase';
+import {ResetPasswordUseCase} from '../use-cases/reset-password.usecase';
+import {SignInUseCase} from '../use-cases/sign-in.usecase';
+import {VerifyOtpUseCase} from '../use-cases/verify-otp.usecase';
 
 /**
- * Thin facade used by the controller: build a command from the input, run one use case, return its result.
- * No business logic here; it lives in the use cases.
+ * Thin facade used by the controller: receives a Command built by the controller,
+ * runs one use case and returns its domain result. No business logic here.
  */
 @Injectable()
 export class AuthService {
@@ -50,61 +48,51 @@ export class AuthService {
 
   // ── Sign-up & sign-in ─────────────────────────────────────────────────────
 
-  async signUp(input: SignupInput): Promise<SignupResult> {
-    const command = RegisterUserCommand.fromInput(input);
+  async signUp(command: RegisterUserCommand): Promise<RegisterResult> {
     return this.registerUserUseCase.execute(command);
   }
 
-  async signIn(input: SignInInput): Promise<SignInResult> {
-    const command = SignInCommand.fromInput(input);
+  async signIn(command: SignInCommand): Promise<SignInResult> {
     return this.signInUseCase.execute(command);
   }
 
   // ── OTP ───────────────────────────────────────────────────────────────────
 
-  async verifyOtp(input: VerifyOtpInput): Promise<SignInResult> {
-    const command = VerifyOtpCommand.fromInput(input);
+  async verifyOtp(command: VerifyOtpCommand): Promise<SessionResult> {
     return this.verifyOtpUseCase.execute(command);
   }
 
-  async resendOtp(input: EmailInput): Promise<OtpSentResult> {
-    const command = ResendOtpCommand.fromInput(input);
+  async resendOtp(command: ResendOtpCommand): Promise<OtpSentResult> {
     return this.resendOtpUseCase.execute(command);
   }
 
   // ── Password ──────────────────────────────────────────────────────────────
 
-  async forgetPassword(input: EmailInput): Promise<OtpSentResult> {
-    const command = ForgetPasswordCommand.fromInput(input);
+  async forgetPassword(command: ForgetPasswordCommand): Promise<OtpSentResult> {
     return this.forgetPasswordUseCase.execute(command);
   }
 
-  async resetPassword(input: ResetPasswordInput): Promise<PasswordUpdatedResult> {
-    const command = ResetPasswordCommand.fromInput(input);
+  async resetPassword(command: ResetPasswordCommand): Promise<void> {
     return this.resetPasswordUseCase.execute(command);
   }
 
-  async changePassword(input: ChangePasswordInput, user: AuthUser): Promise<PasswordUpdatedResult> {
-    const command = ChangePasswordCommand.fromInput(input, user.id);
+  async changePassword(command: ChangePasswordCommand): Promise<void> {
     return this.changePasswordUseCase.execute(command);
   }
 
   // ── Session ───────────────────────────────────────────────────────────────
 
-  async refreshToken(user: AuthUser): Promise<RefreshTokenResult> {
-    const command = RefreshTokenCommand.fromRequest(user);
+  async refreshToken(command: RefreshTokenCommand): Promise<Tokens> {
     return this.refreshTokenUseCase.execute(command);
   }
 
-  async logoutAll(user: AuthUser): Promise<LogoutResult> {
-    const command = LogoutAllDevicesCommand.forUser(user.id);
+  async logoutAll(command: LogoutAllDevicesCommand): Promise<void> {
     return this.logoutAllDevicesUseCase.execute(command);
   }
 
   // ── OAuth ─────────────────────────────────────────────────────────────────
 
-  async oAuthSignIn(input: OAuthUser): Promise<SignInResult> {
-    const command = OAuthSignInCommand.fromUser(input);
+  async oAuthSignIn(command: OAuthSignInCommand): Promise<SessionResult> {
     return this.oAuthSignInUseCase.execute(command);
   }
 }

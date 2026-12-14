@@ -48,7 +48,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return prismaUser ? UserPrismaMapper.toDomain(prismaUser) : null;
   }
 
-  async findById(id: number): Promise<User | null> {
+  async findById(id: bigint): Promise<User | null> {
     const prismaUser = await this.db.user.findFirst({
       where: {
         id,
@@ -59,24 +59,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
   }
 
   async save(user: User): Promise<User> {
-    const prismaUser = await this.db.user.create({
-      data: {
-        email: user.email.getValue(),
-        password: user.getPassword().getHashedValue(),
-        firstName: user.firstName,
-        lastName: user.lastName,
-        verified: user.verified,
-        loginSource: user.loginSource,
-        authorizerId: user.authorizerId,
-        mfaEnabled: user.mfaEnabled,
-        failedOtpAttempts: user.failedOtpAttempts,
-        accountLockedUntil: user.accountLockedUntil,
-        lastActivityAt: user.lastActivityAt,
-        logoutPin: user.logoutPin,
-        deletedAt: null, // Not deleted
-        isForgetPassword: false
-      }
-    });
+    const prismaUser = await this.db.user.create({data: UserPrismaMapper.toPersistence(user)});
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
@@ -90,7 +73,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async delete(id: number): Promise<void> {
+  async delete(id: bigint): Promise<void> {
     // Soft delete: set deletedAt instead of removing record
     await this.db.user.update({
       where: {id},
@@ -100,14 +83,14 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     });
   }
 
-  async hardDelete(id: number): Promise<void> {
+  async hardDelete(id: bigint): Promise<void> {
     // Permanent delete: removes record from database
     await this.db.user.delete({
       where: {id}
     });
   }
 
-  async updateVerificationStatus(id: number, verified: boolean): Promise<User> {
+  async updateVerificationStatus(id: bigint, verified: boolean): Promise<User> {
     const prismaUser = await this.db.user.update({
       where: {id},
       data: {verified}
@@ -115,7 +98,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async updateForgotPasswordStatus(id: number, isForgetPassword: boolean): Promise<User> {
+  async updateForgotPasswordStatus(id: bigint, isForgetPassword: boolean): Promise<User> {
     const prismaUser = await this.db.user.update({
       where: {id},
       data: {isForgetPassword}
@@ -123,7 +106,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async updatePassword(id: number, hashedPassword: string): Promise<User> {
+  async updatePassword(id: bigint, hashedPassword: string): Promise<User> {
     const prismaUser = await this.db.user.update({
       where: {id, deletedAt: null},
       data: {password: hashedPassword, isForgetPassword: false}
@@ -131,7 +114,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async updateLogoutPin(id: number, logoutPin: string): Promise<User> {
+  async updateLogoutPin(id: bigint, logoutPin: string): Promise<User> {
     const prismaUser = await this.db.user.update({
       where: {id},
       data: {logoutPin}
@@ -139,7 +122,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async updateLastActivityAt(id: number, lastActivityAt: Date): Promise<User> {
+  async updateLastActivityAt(id: bigint, lastActivityAt: Date): Promise<User> {
     const prismaUser = await this.db.user.update({
       where: {id},
       data: {lastActivityAt}
@@ -147,7 +130,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async updateOtpAttempts(id: number, failedOtpAttempts: number, accountLockedUntil: Date | null): Promise<User> {
+  async updateOtpAttempts(id: bigint, failedOtpAttempts: number, accountLockedUntil: Date | null): Promise<User> {
     const prismaUser = await this.db.user.update({
       where: {id},
       data: {
@@ -158,7 +141,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async getLogoutPin(id: number): Promise<string | null> {
+  async getLogoutPin(id: bigint): Promise<string | null> {
     const prismaUser = await this.db.user.findFirst({
       where: {
         id,
@@ -182,6 +165,7 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
         deletedAt: null // Ensure user is not soft-deleted
       },
       create: {
+        id: data.id,
         email: data.email,
         password: data.passwordHash,
         firstName: data.firstName,

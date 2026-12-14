@@ -8,7 +8,8 @@
  * Domain concept defining what user information is included in tokens
  */
 export interface TokenPayload {
-  id: number;
+  /** Snowflake user id as a decimal string. */
+  id: string;
   email: string;
   logoutPin?: string;
   sid?: string;

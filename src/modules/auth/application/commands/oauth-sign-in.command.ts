@@ -1,16 +1,22 @@
 import type {OAuthUser} from '../types/auth.types';
 
+/** Sign in (or sign up) with a verified profile from Google/Facebook. */
 export class OAuthSignInCommand {
-  constructor(
+  private constructor(
     public readonly email: string,
-    public readonly firstName?: string,
-    public readonly lastName?: string,
-    public readonly loginSource: string = 'google',
-    public readonly mfaEnabled?: boolean,
-    public readonly authorizerId?: string
+    public readonly firstName: string | null,
+    public readonly lastName: string | null,
+    public readonly loginSource: string,
+    public readonly authorizerId: string | null
   ) {}
 
-  static fromUser(user: OAuthUser): OAuthSignInCommand {
-    return new OAuthSignInCommand(user.email, user.firstName, user.lastName, user.loginSource || 'google', false, user.authorizerId);
+  static fromInput(profile: OAuthUser): OAuthSignInCommand {
+    return new OAuthSignInCommand(
+      profile.email,
+      profile.firstName || null,
+      profile.lastName || null,
+      profile.loginSource || 'google',
+      profile.authorizerId ?? null
+    );
   }
 }

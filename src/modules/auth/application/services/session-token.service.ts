@@ -56,6 +56,6 @@ export class SessionTokenService {
   }
 
   private signTokens(user: User, sessionId: string, jti: string): Promise<Tokens> {
-    return this.jwtService.generateTokens({id: user.id, email: user.email.getValue(), sid: sessionId, jti}, this.tokenConfig);
+    return this.jwtService.generateTokens({id: user.id.toString(), email: user.email.getValue(), sid: sessionId, jti}, this.tokenConfig);
   }
 }

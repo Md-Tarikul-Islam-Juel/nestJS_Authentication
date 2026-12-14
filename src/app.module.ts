@@ -1,13 +1,15 @@
-import {Module} from '@nestjs/common';
-import {APP_GUARD, APP_INTERCEPTOR} from '@nestjs/core';
+import {type MiddlewareConsumer, Module, type NestModule} from '@nestjs/common';
+import {APP_FILTER, APP_GUARD, APP_INTERCEPTOR} from '@nestjs/core';
 import {AppHttpModule} from './app-http.module';
 import {DDoSProtectionGuard} from '@common/guards/ddos-protection.guard';
 import {GeolocationGuard} from '@common/guards/geolocation.guard';
 import {IPControlGuard} from '@common/guards/ip-control.guard';
+import {GlobalExceptionFilter} from '@common/filters/global-exception.filter';
 import {ThrottlerBehindProxyGuard} from '@common/guards/throttler-proxy.guard';
 import {LoggingInterceptor} from '@common/interceptors/logging.interceptor';
 import {VersionDeprecationInterceptor} from '@common/interceptors/version-deprecation.interceptor';
 import {LoggerModule} from '@common/observability/logger/logger.module';
+import {RequestIdMiddleware} from '@common/observability/x-request-id.middleware';
 import {SecurityModule} from '@common/security/security.module';
 import {ConfigModule} from '@config/config.module';
 import {HealthModule} from '@modules/health/health.module';
@@ -22,6 +24,11 @@ const devModuleImport = isDevelopment ? [DevModule] : [];
 @Module({
   imports: [ConfigModule, PrismaModule, RedisModule, LoggerModule, SecurityModule, AppHttpModule, HealthModule, ...devModuleImport],
   providers: [
+    // Every error → RFC 9457 Problem Details (application/problem+json)
+    {
+      provide: APP_FILTER,
+      useClass: GlobalExceptionFilter
+    },
     {
       provide: APP_INTERCEPTOR,
       useClass: LoggingInterceptor
@@ -48,4 +55,9 @@ const devModuleImport = isDevelopment ? [DevModule] : [];
     }
   ]
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // Sets/echoes X-Request-Id; used as `traceId` in logs and Problem Details
+    consumer.apply(RequestIdMiddleware).forRoutes('{*splat}');
+  }
+}

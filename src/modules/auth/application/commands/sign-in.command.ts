@@ -1,6 +1,6 @@
 import type {SignInInput} from '../types/auth-inputs.type';
 export class SignInCommand {
-  constructor(
+  private constructor(
     public readonly email: string,
     public readonly password: string
   ) {}

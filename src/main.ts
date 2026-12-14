@@ -4,7 +4,6 @@ import {DocumentBuilder, SwaggerModule} from '@nestjs/swagger';
 import {useContainer} from 'class-validator';
 import type {NextFunction, Request, Response} from 'express';
 import {AppModule} from './app.module';
-import {ProblemDetailsFilter} from '@common/filters/problem-details.filter';
 import {GlobalValidationPipe} from '@common/pipes/validation.pipe';
 import {createVersioningConfig, createVersioningOptions} from '@common/version/versioning.config';
 import {LoggerService} from '@common/observability/logger/logger.service';
@@ -54,9 +53,6 @@ async function bootstrap() {
   });
   const AUTH_PATH = /^\/(v\d+\/)?auth(\/|$)/;
   app.use((req: Request, res: Response, next: NextFunction) => (AUTH_PATH.test(req.path) ? authRateLimiter(req, res, next) : next()));
-
-  // Register global exception filter - MUST be before useGlobalPipes
-  app.useGlobalFilters(new ProblemDetailsFilter(logger));
 
   app.useGlobalPipes(GlobalValidationPipe);
 

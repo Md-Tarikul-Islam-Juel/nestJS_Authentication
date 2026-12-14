@@ -1,12 +1,15 @@
+import {parseSnowflakeId} from '@common/utils/snowflake.util';
+import type {AuthUser} from '../types/auth-user.type';
+
+/** Rotate the refresh token of the session identified by the verified refresh-token payload. */
 export class RefreshTokenCommand {
-  constructor(
-    public readonly userId: number,
-    public readonly email: string,
+  private constructor(
+    public readonly userId: bigint,
     public readonly sid?: string,
     public readonly jti?: string
   ) {}
 
-  static fromRequest(user: {id: number; email: string; sid?: string; jti?: string}): RefreshTokenCommand {
-    return new RefreshTokenCommand(user.id, user.email, user.sid, user.jti);
+  static fromInput(session: AuthUser): RefreshTokenCommand {
+    return new RefreshTokenCommand(parseSnowflakeId(session.id), session.sid, session.jti);
   }
 }

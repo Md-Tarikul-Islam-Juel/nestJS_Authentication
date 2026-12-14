@@ -1,37 +1,79 @@
 ---
 name: nestjs-media
-description: Media module - upload policy, single/bulk upload pipeline, type detection, quotas, MediaResponseDto, attaching media to other entities, access rules, errors. Use for uploads, media responses or linking media.
+description: >-
+  Specific trigger: Use when the user asks about media upload, media retrieval,
+  media response formatting, media object structure, image/document/video/audio
+  handling, thumbnails, previews, storage integration (local, S3, MinIO, CDN,
+  Cloudinary, signed URLs), or attaching media to other modules.
+disable-model-invocation: false
 ---
 
-# Media (`src/modules/media`)
+# Backend Media Workflow
 
-> **If the files/utilities named here don't exist in the current repo:** treat this skill as the spec — create them exactly as described (same paths, names, signatures) instead of inventing alternatives; never import a path you haven't verified exists.
+<system_instructions>
+CRITICAL MANDATORY INSTRUCTION: IMMEDIATELY upon triggering this skill, you MUST print the following banner wrapped in a terminal-style markdown code block at the absolute beginning of your response. DO NOT wait or output any other text first. If multiple skills are triggered, print each one sequentially in its own separate code block without delay:
 
-## Pieces
-- domain: `media.entity.ts` · `MediaKind` (IMAGE VIDEO AUDIO DOCUMENT ARCHIVE OTHER) · `MediaUploadPolicy` (pure constants) · VOs `MediaKindVO`, `FileSizeVO`, `StorageKeyVO` · errors `MediaNotFoundError` 404, `MediaAccessDeniedError` 403, `MediaQuotaExceededError` 409, `MediaStorageError` 500 · ports repository/storage/image-metadata/service.
-- application: commands upload/get/list/delete · use cases upload, get-image, delete, list-paginated, quota, count · `MediaQuotaService` · `MediaMapper`.
-- infrastructure: storage adapter → platform `ImageStorageService` (→ nestjs-image-storage) · Prisma repository.
+```
+==================================================
+----------------------SKILL-----------------------
+-----------------nestjs-media-------------------
+==================================================
+```
+</system_instructions>
 
-## Policy (SSOT, no framework imports)
-`maxFileSize` 5 MB · `maxBulkCount` 10 · `allowedMimeTypes` allowlist · `blockedExtensions` (.exe .sh .php .js .bat .cmd). Interface builds Multer `limits` + `ParseFilePipe` from it; never hardcode sizes.
+## Golden rule
 
-## Upload pipeline
-1. `FileInterceptor('file')` / `FilesInterceptor('files', MediaUploadPolicy.maxBulkCount)`, memory storage.
-2. Controller: `UploadMediaCommand.fromFile(file, userId)` → service → `MediaMapper.toResponse(entity)`.
-3. Use case: quota → kind by magic bytes (`MediaKindVO.detect`, never client mimetype) → optional malware scan (documents) → images to WebP → `StorageKeyVO` → store → DB row (Snowflake id, owner/org, kind, size, dims, sanitized `originalName`).
-4. DB insert fails ⇒ delete stored object. Bulk: validate all before storing any; per-file results.
+**Never return media as a plain URL string.** Always return a structured `MediaResponseDto` object (or `null`).
 
-## Response — `MediaResponseDto` (all `@ApiProperty`), returned as `data.media`
-```json
-{"id":"1234567890123456789","url":"https://…/v1/media/1234567890123456789/image","fileName":"2025-05-16-a1b2c3d4.webp",
- "originalName":"photo.png","mimeType":"image/webp","size":48291,"type":"image","extension":"webp",
- "thumbnailUrl":"https://…/thumbnail","createdAt":"2025-05-16T10:00:00.000Z"}
+```typescript
+// ❌ Forbidden
+media: 'https://example.com/uploads/file.png';
+avatarUrl: 'https://cdn.example.com/u/1.jpg';
+
+// ✅ Required
+return MediaMapper.toResponse(mediaEntity);
 ```
 
-## Linking from other modules
-- Write: store `mediaId BigInt?` FK only; DTO `mediaId?: string | null`; use case checks existence + ownership/org before linking.
-- Read: embed `media: MediaMapper.toResponse(row.media) | null`. No `imageUrl` string fields.
-- Reuse via `MediaService` port from `MediaModule`; never reimplement upload.
+## Key locations
 
-## Access & errors
-Auth on upload/list/delete · owner/org check on get/stream/delete · private media via authorized stream or presigned URL · no ID enumeration · rate-limit uploads · never log buffers/signed URLs · soft-delete row, remove object after commit. Validator failures 400/413/415; domain cases via `Media*Error`; never return partial objects.
+| Area | Path |
+|------|------|
+| Media module | `src/modules/media/` |
+| Domain enums (SSOT) | `src/modules/media/domain/enums/media-kind.enum.ts` |
+| Domain policies | `src/modules/media/domain/policies/media-upload.policy.ts` |
+| Domain value objects | `src/modules/media/domain/value-objects/` |
+| Domain ports | `src/modules/media/domain/ports/` |
+| Media mapper | `src/modules/media/application/mappers/media.mapper.ts` |
+| Upload command | `src/modules/media/application/commands/upload-media.command.ts` |
+| Media service | `src/modules/media/application/services/media.service.ts` |
+| Upload config | `src/modules/media/interface/config/upload.config.ts` |
+| Storage port | `src/modules/media/domain/ports/media-storage.port.ts` |
+| Image storage (VPS/S3) | `skill-nestjs-image-storage` |
+| Error handling | `skill-nestjs-error-handling` |
+
+## Existing project alignment
+
+This repo already has `src/modules/media`. When extending:
+
+- Keep **Clean Architecture** layers matching `src/modules/auth`.
+- Map DB records → `MediaResponseDto` via `MediaMapper` — never expose `storageKey` or disk paths in public APIs.
+- Embed media in other modules as `media: MediaResponseDto | null`.
+- Controllers follow 3-step pattern: Command → Service → Mapper.
+
+## Patterns
+
+- [Media Handling — Full Implementation Guide](patterns/MEDIA_HANDLING.md)
+
+## Do's and Don'ts
+
+| Do | Don't |
+|------|----------|
+| ✅ Use `MediaKind` enum + `MediaKindVO` for type detection | ❌ Inline string unions `'image' \| 'video'` |
+| ✅ Use `MediaUploadPolicy` for constraints | ❌ Hardcode `5 * 1024 * 1024` in controllers |
+| ✅ Use `StorageKeyVO.generate()` for file paths | ❌ Use `originalname` as disk name |
+| ✅ Use `MediaStoragePort` for storage | ❌ Import `fs` or `@aws-sdk` in domain/application |
+| ✅ Return `MediaResponseDto` via `MediaMapper` | ❌ Return Prisma models or raw objects |
+| ✅ Use `UploadMediaCommand.fromFile()` in controllers | ❌ Pass raw Multer file deep into services |
+| ✅ Use `MediaService` from feature modules | ❌ Copy upload logic into product/user modules |
+| ✅ Follow `src/modules/auth` layer layout | ❌ Put business logic in controllers |
+| ✅ Use `file-type` for magic bytes validation | ❌ Rely on client-provided Content-Type (`mimetype`) |

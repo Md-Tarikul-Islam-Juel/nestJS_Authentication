@@ -1,234 +1,76 @@
-import {ApiProperty} from '@nestjs/swagger';
-import {IsEmail, IsNotEmpty, IsNumber, IsString} from 'class-validator';
-import {BaseResponseDto, Tokens, UserData} from '../auth-base.dto';
+import {ApiProperty, ApiPropertyOptional} from '@nestjs/swagger';
+import type {OtpSentView, RegisterView, SessionView, SignInView, TokensView, UserView} from '../../../application/types/auth-views.type';
 
-// =================================================================
-//----------------------------SIGN UP-------------------------------
-// =================================================================
-export class OtpInfoDto {
-  @ApiProperty({description: 'Timeout value for OTP', example: 5})
-  @IsNumber()
-  timeout!: number;
+// Response DTOs implement the application view types (built by UserMapper); they exist for Swagger.
 
-  @ApiProperty({description: 'Unit of time for OTP timeout', example: 'mins'})
-  @IsString()
-  unit!: string;
-}
+export class UserResponseDto implements UserView {
+  @ApiProperty({example: '694455946444804097', description: 'Snowflake id (decimal string)'})
+  id!: string;
 
-// Define SignupResponseUserDto next
-export class SignupResponseUserDto {
-  @ApiProperty({description: 'User ID'})
-  @IsNotEmpty()
-  id!: number;
-
-  @ApiProperty({description: 'User email address'})
-  @IsEmail()
-  @IsNotEmpty()
+  @ApiProperty({example: 'user@example.com'})
   email!: string;
 
-  @ApiProperty({description: 'User first name'})
-  @IsString()
-  @IsNotEmpty()
+  @ApiProperty({example: 'John'})
   firstName!: string;
 
-  @ApiProperty({description: 'User last name'})
-  @IsString()
-  @IsNotEmpty()
+  @ApiProperty({example: 'Doe'})
   lastName!: string;
 
-  @ApiProperty({description: 'Account creation timestamp', example: '2025-10-31T13:55:58.802Z', required: false})
-  createdAt?: Date;
+  @ApiProperty({example: '2026-01-01T00:00:00.000Z', description: 'ISO-8601 UTC'})
+  createdAt!: string;
 }
 
-// Define SignupResponseDataDto before SignupSuccessResponseDto
-export class SignupResponseDataDto {
-  @ApiProperty({description: 'User data', type: () => SignupResponseUserDto})
-  user!: SignupResponseUserDto;
+export class TokensResponseDto implements TokensView {
+  @ApiProperty({example: 'eyJhbGciOiJIUzI1NiIs...', description: 'Short-lived access token'})
+  accessToken!: string;
 
-  @ApiProperty({description: 'OTP information for verification', type: () => OtpInfoDto})
-  otp?: OtpInfoDto;
+  @ApiProperty({example: 'eyJhbGciOiJIUzI1NiIs...', description: 'Refresh token (single use, rotated on refresh)'})
+  refreshToken!: string;
 }
 
-// Now define SignupSuccessResponseDto with reference to SignupResponseDataDto
-export class SignupSuccessResponseDto extends BaseResponseDto {
-  @ApiProperty({description: 'Data of the signed-up user and OTP information', type: () => SignupResponseDataDto})
-  data!: SignupResponseDataDto;
+export class SessionResponseDto implements SessionView {
+  @ApiProperty({type: UserResponseDto})
+  user!: UserResponseDto;
+
+  @ApiProperty({type: TokensResponseDto})
+  tokens!: TokensResponseDto;
 }
 
-// Define the SignupUserAlreadyExistResponseDto at the end
-export class SignupUserAlreadyExistResponseDto extends BaseResponseDto {
-  @ApiProperty({description: 'Message indicating the reason for failure', example: 'User already exists'})
-  message: string = 'User already exists';
-}
-// =================================================================
-//----------------------------SIGN IN-------------------------------
-// =================================================================
-export class SigninResponseDataDto {
-  user!: SignupResponseUserDto;
-}
+export class MfaChallengeDto {
+  @ApiProperty({example: true})
+  required!: true;
 
-export class SigninSuccessResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Tokens object containing access and refresh tokens',
-    type: Tokens,
-    required: false
-  })
-  tokens?: Tokens;
+  @ApiProperty({example: 'email'})
+  type!: 'email';
 
-  @ApiProperty({description: 'Data of the signed-in user', type: () => UserData, required: false})
-  data?: SigninResponseDataDto;
-
-  @ApiProperty({
-    description: 'MFA information, returned if MFA is required',
-    required: false // Optional field, present only when MFA is required
-  })
-  mfa?: {
-    enabled: boolean;
-    type: string;
-  }; // Optional MFA field, only present when MFA is required
+  @ApiProperty({example: 5, description: 'Minutes until the emailed OTP expires'})
+  otpExpiresInMinutes!: number;
 }
 
-export class SigninUnauthorizedResponseDto extends BaseResponseDto {
-  @ApiProperty({description: 'Message indicating unauthorized access', example: 'Unauthorized'})
-  message: string = 'Unauthorized';
+export class SignInResponseDto implements SignInView {
+  @ApiProperty({type: UserResponseDto})
+  user!: UserResponseDto;
+
+  @ApiPropertyOptional({type: TokensResponseDto, description: 'Present when a session was opened'})
+  tokens?: TokensResponseDto;
+
+  @ApiPropertyOptional({type: MfaChallengeDto, description: 'Present for MFA users: finish with verify-otp'})
+  mfa?: MfaChallengeDto;
 }
 
-export class SigninUserUnverifiedResponseDto extends BaseResponseDto {
-  @ApiProperty({description: 'Message indicating Unverified user', example: 'Please verify your user'})
-  message: string = 'Please verify your user';
+export class RegisterResponseDto implements RegisterView {
+  @ApiProperty({type: UserResponseDto})
+  user!: UserResponseDto;
+
+  @ApiProperty({example: 5, description: 'Minutes until the emailed OTP expires'})
+  otpExpiresInMinutes!: number;
 }
 
-export class SignInResponseUserDto {
-  @IsNotEmpty()
-  id!: number;
-
-  @IsEmail()
-  @IsNotEmpty()
-  email!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  firstName!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  lastName!: string;
+export class OtpSentResponseDto implements OtpSentView {
+  @ApiProperty({example: 5, description: 'Minutes until the emailed OTP expires'})
+  otpExpiresInMinutes!: number;
 }
 
-// =================================================================
-//-------------------------VERIFICATION-----------------------------
-// =================================================================
-export class VerificationErrorResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Message indicating the reason for OTP verification failure',
-    example: 'OTP verification failed'
-  })
-  message: string = 'OTP verification failed';
-}
-
-// =================================================================
-//-----------------------------RESEND-------------------------------
-// =================================================================
-export class ResendResponseDataDto {
-  @ApiProperty({description: 'OTP information for verification', type: () => OtpInfoDto})
-  otp!: OtpInfoDto;
-}
-
-export class ResendSuccessResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Message indicating the result of the OTP email sending process',
-    example: 'OTP email sent'
-  })
-  message: string = 'OTP email sent';
-
-  @ApiProperty({
-    description: 'Response data containing OTP information',
-    type: () => ResendResponseDataDto
-  })
-  data!: ResendResponseDataDto;
-}
-
-export class ResendErrorResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Message indicating the reason for OTP email sending failure',
-    example: 'Failed to send OTP email'
-  })
-  message: string = 'Failed to send OTP email';
-}
-
-// =================================================================
-//------------------------FORGET PASSWORD---------------------------
-// =================================================================
-export class ForgetPasswordResponseDataDto {
-  @ApiProperty({description: 'OTP information for verification', type: () => OtpInfoDto})
-  otp!: OtpInfoDto;
-}
-
-export class ForgetPasswordSuccessResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Message indicating the result of the OTP email sending process',
-    example: 'OTP email sent'
-  })
-  message: string = 'OTP email sent';
-
-  @ApiProperty({
-    description: 'Response data containing OTP information',
-    type: () => ForgetPasswordResponseDataDto
-  })
-  data!: ForgetPasswordResponseDataDto;
-}
-
-export class ForgetPasswordErrorResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Message indicating the reason for OTP email sending failure',
-    example: 'Failed to send OTP email'
-  })
-  message: string = 'Failed to send OTP email';
-}
-
-// =================================================================
-//------------------------CHANGE PASSWORD---------------------------
-// =================================================================
-export class ChangePasswordSuccessResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Message indicating the result of the password change',
-    example: 'Your password has been updated'
-  })
-  message: string = 'Your password has been updated';
-}
-
-export class ChangePasswordErrorResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Error message indicating the reason for the password change failure',
-    example: 'Failed to change password'
-  })
-  message: string = 'Failed to change password';
-}
-
-export class ChangePasswordUnverifiedResponseDto extends BaseResponseDto {
-  @ApiProperty({description: 'Message indicating Unverified user', example: 'Please verify your user'})
-  message: string = 'Please verify your user';
-}
-
-// =================================================================
-//-----------------------REFRESH TOKEN------------------------------
-// =================================================================
-export class RefreshTokenSuccessResponseDto extends BaseResponseDto {
-  @ApiProperty({
-    description: 'Tokens object containing access and refresh tokens',
-    type: Tokens
-  })
-  tokens!: Tokens;
-}
-
-// =================================================================
-//-------------------------LOGOUT ALL-------------------------------
-// =================================================================
-export class LogoutResponseDto extends BaseResponseDto {}
-
-// =================================================================
-//------------------------------CSRF--------------------------------
-// =================================================================
 export class CsrfTokenResponseDto {
   @ApiProperty({example: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6'})
   csrfToken!: string;

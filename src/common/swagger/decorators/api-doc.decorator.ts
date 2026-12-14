@@ -1,11 +1,23 @@
 import {applyDecorators} from '@nestjs/common';
 import {type HttpStatus, type Type} from '@nestjs/common';
-import {ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiResponse} from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiExtraModels,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiResponse,
+  getSchemaPath
+} from '@nestjs/swagger';
+import {PROBLEM_CONTENT_TYPE} from '../../errors/problem';
+import {ProblemDetailsDto} from '../problem-details.dto';
 
+/** An error response; its body is always RFC 9457 Problem Details. */
 export interface ApiDocResponse {
   status: HttpStatus;
   description: string;
-  type?: Type<unknown>;
 }
 
 export interface ApiDocOptions {
@@ -22,11 +34,16 @@ export interface ApiDocOptions {
     description: string;
     type?: Type<unknown>;
   };
+  /** 204: success without a body (e.g. DELETE, password change). */
+  noContentResponse?: {
+    description: string;
+  };
   responses?: ApiDocResponse[];
 }
 
 export function ApiDoc(options: ApiDocOptions): MethodDecorator {
   const decorators: MethodDecorator[] = [
+    ApiExtraModels(ProblemDetailsDto),
     ApiOperation({
       summary: options.summary,
       description: options.description
@@ -48,6 +65,8 @@ export function ApiDoc(options: ApiDocOptions): MethodDecorator {
         type: options.createdResponse.type
       })
     );
+  } else if (options.noContentResponse) {
+    decorators.push(ApiNoContentResponse({description: options.noContentResponse.description}));
   } else if (options.okResponse) {
     decorators.push(
       ApiOkResponse({
@@ -63,7 +82,7 @@ export function ApiDoc(options: ApiDocOptions): MethodDecorator {
         ApiResponse({
           status: response.status,
           description: response.description,
-          type: response.type
+          content: {[PROBLEM_CONTENT_TYPE]: {schema: {$ref: getSchemaPath(ProblemDetailsDto)}}}
         })
       );
     }
