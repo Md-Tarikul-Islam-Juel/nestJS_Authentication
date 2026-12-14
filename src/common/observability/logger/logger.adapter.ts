@@ -11,27 +11,27 @@ import {LoggerPort} from './logger.port';
 export class LoggerAdapter implements LoggerPort {
   constructor(private readonly loggerService: LoggerService) {}
 
-  debug(message: string, context?: string, ...args: any[]): void {
+  debug(message: string, context?: string, ...args: unknown[]): void {
     this.loggerService.debug(message, context, ...args);
   }
 
-  log(message: string, context?: string, ...args: any[]): void {
+  log(message: string, context?: string, ...args: unknown[]): void {
     this.loggerService.log(message, context, ...args);
   }
 
-  info(message: string | object, context?: string, details?: any): void {
+  info(message: string | object, context?: string, details?: unknown): void {
     this.loggerService.info(message, context, details);
   }
 
-  warn(message: string | object, context?: string, stack?: string | any, details?: any): void {
+  warn(message: string | object, context?: string, stack?: unknown, details?: unknown): void {
     this.loggerService.warn(message, context, stack, details);
   }
 
-  error(message: string | object, context?: string, stack?: string | any, details?: any): void {
+  error(message: string | object, context?: string, stack?: unknown, details?: unknown): void {
     this.loggerService.error(message, context, stack, details);
   }
 
-  verbose(message: string, context?: string, ...args: any[]): void {
+  verbose(message: string, context?: string, ...args: unknown[]): void {
     this.loggerService.verbose(message, context, ...args);
   }
 }

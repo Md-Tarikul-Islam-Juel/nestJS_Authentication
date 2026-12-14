@@ -28,11 +28,11 @@ import type { DevOtpViewerPort } from './domain/ports/dev-otp-viewer.port';
 import { AuthService } from './application/services/auth.service';
 import { CommonAuthService } from './application/services/common-auth.service';
 import { LastActivityTrackService } from './application/services/last-activity-track.service';
-import { LogoutService } from './application/services/logout.service';
 import { OtpService } from './application/services/otp.service';
 import { UserService } from './application/services/user.service';
 import { ChangePasswordUseCase } from './application/use-cases/change-password.use-case';
 import { ForgetPasswordUseCase } from './application/use-cases/forget-password.use-case';
+import { LogoutAllDevicesUseCase } from './application/use-cases/logout-all-devices.use-case';
 import { OAuthSignInUseCase } from './application/use-cases/oauth-sign-in.use-case';
 import { RefreshTokenUseCase } from './application/use-cases/refresh-token.use-case';
 import { RegisterUserUseCase } from './application/use-cases/register-user.use-case';
@@ -94,7 +94,6 @@ import { PasswordValidator } from './interface/validators/password.validator';
     AuthService,
     CommonAuthService,
     LastActivityTrackService,
-    LogoutService,
     OtpService,
     UserService,
     // Application Use Cases
@@ -106,6 +105,7 @@ import { PasswordValidator } from './interface/validators/password.validator';
     ChangePasswordUseCase,
     RefreshTokenUseCase,
     OAuthSignInUseCase,
+    LogoutAllDevicesUseCase,
     // Infrastructure Services
     {
       provide: USER_REPOSITORY_PORT,

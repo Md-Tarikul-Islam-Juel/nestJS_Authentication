@@ -52,6 +52,8 @@ export interface OtpSentResult extends BaseResult {
 
 export type ChangePasswordResult = BaseResult;
 
+export type LogoutResult = BaseResult;
+
 export interface RefreshTokenResult extends BaseResult {
   tokens: Tokens;
 }

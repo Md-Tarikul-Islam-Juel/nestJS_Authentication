@@ -3,7 +3,7 @@ import { AUTH_MESSAGES } from '../../../_shared/constants';
 import type { LoggerPort } from '../../../../common/observability/logger/logger.port';
 import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import { USER_REPOSITORY_PORT, LOGGER_PORT, PASSWORD_HASHER_PORT } from '../di-tokens';
-import type { AuthenticatedRequest, ExistingUserInterface } from '../types/auth.types';
+import type { ExistingUserInterface } from '../types/auth.types';
 import { User } from '../../domain/entities/user.entity';
 import { LoginSource } from '../../domain/enums/login-source.enum';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
@@ -13,11 +13,10 @@ import type { UserRepositoryPort } from '../../domain/ports/user.repository.port
 import { CommonAuthService } from './common-auth.service';
 import { Email } from '../../domain/value-objects/email.vo';
 import { Password } from '../../domain/value-objects/password.vo';
-import type { ChangePasswordInput, OAuthInput, SignupInput } from '../types/auth-inputs.type';
+import type { OAuthInput, SignupInput } from '../types/auth-inputs.type';
 
 const failedToChangePassword = AUTH_MESSAGES.FAILED_TO_CHANGE_PASSWORD;
 const oldPasswordIsRequired = AUTH_MESSAGES.OLD_PASSWORD_REQUIRED;
-const unauthorized = AUTH_MESSAGES.UNAUTHORIZED;
 
 /**
  * User Service
@@ -146,12 +145,6 @@ export class UserService {
   }
 
   authenticateUser(user: ExistingUserInterface, password: string): void {
-    if (!user) {
-      // Context automatically detected from call stack
-      this.logger.error(unauthorized, undefined, undefined, user);
-      throw new InvalidCredentialsError();
-    }
-
     const isPasswordValid = this.passwordHasher.compareSync(password, user.password);
 
     if (!isPasswordValid) {
@@ -167,52 +160,30 @@ export class UserService {
 
     if (!user.verified) {
       // Context automatically detected from call stack
-      this.logger.error(`Authentication failed. User ${user.email} is not verified.`, undefined, undefined, user);
+      this.logger.error(`Authentication failed. User ${user.email} is not verified.`, undefined, undefined, {userId: user.id});
       throw new UserNotVerifiedError(user.email);
     }
   }
 
-  public verifyUserExist(user: ExistingUserInterface, callback: () => void, message: string): void {
-    if (!user) {
-      // Context automatically detected from call stack
-      this.logger.error(message, undefined, undefined, user);
-      callback();
-    }
-  }
-
-  async verifyUserAndChangePassword(user: ExistingUserInterface, changePasswordData: ChangePasswordInput, req: AuthenticatedRequest): Promise<void> {
-    if (!user) {
-      this.logger.error({
-        message: `${failedToChangePassword} because user not exist`,
-        details: user
-      });
-      throw new UserNotFoundError();
-    }
-
-    if (req.user.isForgetPassword === false) {
-      if (!changePasswordData.oldPassword) {
-        this.logger.error({
-          message: `${oldPasswordIsRequired}`,
-          details: user
-        });
+  /**
+   * Check a user may change their password.
+   * Normal flow requires a matching `oldPassword`; the forget-password flow (OTP-verified) skips it.
+   */
+  assertCanChangePassword(user: ExistingUserInterface, oldPassword: string | undefined, isForgetPassword: boolean): void {
+    if (!isForgetPassword) {
+      if (!oldPassword) {
+        this.logger.error({message: oldPasswordIsRequired, details: {userId: user.id}});
         throw new InvalidCredentialsError();
       }
 
-      const isPasswordValid = this.passwordHasher.compareSync(changePasswordData.oldPassword, user.password);
-      if (!isPasswordValid) {
-        this.logger.error({
-          message: `${failedToChangePassword} because password not matched`,
-          details: user
-        });
+      if (!this.passwordHasher.compareSync(oldPassword, user.password)) {
+        this.logger.error({message: `${failedToChangePassword} because password not matched`, details: {userId: user.id}});
         throw new InvalidCredentialsError();
       }
     }
 
     if (!user.verified) {
-      this.logger.error({
-        message: `${failedToChangePassword}`,
-        details: user
-      });
+      this.logger.error({message: failedToChangePassword, details: {userId: user.id}});
       throw new UserNotVerifiedError(user.email);
     }
   }

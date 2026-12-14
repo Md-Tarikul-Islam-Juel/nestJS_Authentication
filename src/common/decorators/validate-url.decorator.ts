@@ -13,7 +13,7 @@ export function IsSecureUrl(validationOptions?: ValidationOptions) {
             propertyName: propertyName,
             options: validationOptions,
             validator: {
-                validate(value: any, _args: ValidationArguments) {
+                validate(value: unknown, _args: ValidationArguments) {
                     if (!value) return true; // Allow empty values (use @IsNotEmpty if required)
                     const ssrfProtection = new SSRFProtectionService();
                     return typeof value === 'string' && ssrfProtection.isUrlSafe(value);

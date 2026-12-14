@@ -1,5 +1,6 @@
 import {CallHandler, ExecutionContext, Injectable, NestInterceptor} from '@nestjs/common';
 import {Observable} from 'rxjs';
+import type {Request} from 'express';
 import {getVersionMetadata, isVersionDeprecated} from '../version/version.constants';
 
 /**
@@ -9,7 +10,7 @@ import {getVersionMetadata, isVersionDeprecated} from '../version/version.consta
  */
 @Injectable()
 export class VersionDeprecationInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest();
     const response = context.switchToHttp().getResponse();
 
@@ -40,7 +41,7 @@ export class VersionDeprecationInterceptor implements NestInterceptor {
    * Extract API version from request
    * Supports URI, Header, and Media-Type versioning
    */
-  private extractVersion(request: any): string | null {
+  private extractVersion(request: Request): string | null {
     // URI versioning: /v1/auth/signup
     const uriMatch = request.url?.match(/\/v(\d+)\//);
     if (uriMatch) {

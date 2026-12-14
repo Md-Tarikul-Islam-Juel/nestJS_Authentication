@@ -26,7 +26,7 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
     accessToken: string,
     refreshToken: string,
     profile: Profile,
-    done: (error: any, user?: FacebookUser | boolean | null) => void
+    done: (error: unknown, user?: FacebookUser | boolean | null) => void
   ): Promise<void> {
     try {
       const user: FacebookUser = {

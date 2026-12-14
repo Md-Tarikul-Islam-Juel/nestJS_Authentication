@@ -1,8 +1,9 @@
 import {Inject, Injectable} from '@nestjs/common';
 import {Cron, CronExpression} from '@nestjs/schedule';
+import type {LoggerPort} from '../../../../common/observability/logger/logger.port';
 import type {ActivityCachePort} from '../../domain/ports/activity-cache.port';
 import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
-import {ACTIVITY_CACHE_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import {ACTIVITY_CACHE_PORT, LOGGER_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
 
 /**
  * Last Activity Track Service
@@ -18,7 +19,9 @@ export class LastActivityTrackService {
     @Inject(ACTIVITY_CACHE_PORT)
     private readonly activityCache: ActivityCachePort,
     @Inject(USER_REPOSITORY_PORT)
-    private readonly userRepository: UserRepositoryPort
+    private readonly userRepository: UserRepositoryPort,
+    @Inject(LOGGER_PORT)
+    private readonly logger: LoggerPort
   ) {}
 
   async updateLastActivityToRedis(userId: number): Promise<void> {
@@ -42,8 +45,11 @@ export class LastActivityTrackService {
         new Promise((_, reject) => setTimeout(() => reject(new Error('Database timeout')), 5000))
       ]);
     } catch (error) {
-      // Don't throw - last activity tracking is not critical for the main operation
-      // Log error but don't fail the request
+      // Best-effort: last activity tracking must not fail the main operation
+      this.logger.warn('Failed to update last activity in DB', 'LastActivityTrackService.updateLastActivityInDB()', undefined, {
+        userId,
+        error: error instanceof Error ? error.message : String(error)
+      });
     }
   }
 
@@ -52,23 +58,26 @@ export class LastActivityTrackService {
     const keys = await this.activityCache.keys(`${this.redisKey}:*`);
 
     for (const key of keys) {
-      const userId = key.split(':')[1];
+      const userId = parseInt(key.split(':')[1], 10);
       const lastActiveTime = await this.activityCache.get(key);
 
       if (lastActiveTime) {
         try {
           // Following Clean Architecture: all database queries go through repository
-          const user = await this.userRepository.findById(parseInt(userId));
+          const user = await this.userRepository.findById(userId);
 
           if (user) {
-            await this.userRepository.updateLastActivityAt(parseInt(userId), new Date(lastActiveTime));
+            await this.userRepository.updateLastActivityAt(userId, new Date(lastActiveTime));
           }
 
           // Delete key regardless of whether user exists (cleanup)
           await this.activityCache.delete(key);
         } catch (error) {
           // Skip failed updates, continue with next key
-          continue;
+          this.logger.warn('Failed to flush last activity', 'LastActivityTrackService.batchUpdateLastActivity()', undefined, {
+            userId,
+            error: error instanceof Error ? error.message : String(error)
+          });
         }
       }
     }

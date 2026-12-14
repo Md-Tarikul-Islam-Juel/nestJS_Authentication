@@ -23,7 +23,7 @@ async function bootstrap() {
   const logger = app.get(LoggerService);
 
   // Handle unhandled promise rejections to ensure errors don't hang
-  process.on('unhandledRejection', (reason: any) => {
+  process.on('unhandledRejection', (reason: unknown) => {
     logger.error('Unhandled Promise Rejection', 'bootstrap()', reason instanceof Error ? reason.stack : undefined, {
       reason: reason instanceof Error ? reason.message : String(reason)
     });

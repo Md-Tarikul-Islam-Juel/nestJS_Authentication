@@ -1,5 +1,6 @@
 export * from './change-password.use-case';
 export * from './forget-password.use-case';
+export * from './logout-all-devices.use-case';
 export * from './oauth-sign-in.use-case';
 export * from './refresh-token.use-case';
 export * from './register-user.use-case';

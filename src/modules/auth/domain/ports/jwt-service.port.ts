@@ -14,7 +14,7 @@ export interface TokenPayload {
   logoutPin?: string;
   sid?: string;
   jti?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   ChangePasswordUnverifiedResponseDto,
   ForgetPasswordErrorResponseDto,
   ForgetPasswordSuccessResponseDto,
+  LogoutResponseDto,
   RefreshTokenSuccessResponseDto,
   ResendErrorResponseDto,
   ResendSuccessResponseDto,
@@ -135,7 +136,7 @@ export const authSwagger = {
 
   logout: {
     summary: 'Logout user from all devices',
-    okResponse: {description: 'User logged out successfully'},
+    okResponse: {description: 'User logged out successfully', type: LogoutResponseDto},
     responses: [{status: HttpStatus.UNAUTHORIZED, description: 'Unauthorized access'}]
   }
 } satisfies Record<string, ApiDocOptions>;

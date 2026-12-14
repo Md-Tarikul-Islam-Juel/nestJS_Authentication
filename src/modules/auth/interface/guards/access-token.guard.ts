@@ -3,6 +3,7 @@ import {ConfigService} from '@nestjs/config';
 import {JwtService} from '@nestjs/jwt';
 import {AuthGuard} from '@nestjs/passport';
 import * as jose from 'jose';
+import type {Request} from 'express';
 
 /**
  * Access Token Strategy
@@ -41,11 +42,11 @@ export class AccessTokenGuard extends AuthGuard('jwt_accessToken_guard') {
     }
   }
 
-  public getRequest(context: ExecutionContext): any {
+  public getRequest(context: ExecutionContext): Request {
     return context.switchToHttp().getRequest();
   }
 
-  private extractTokenFromHeader(request: any): string | null {
+  private extractTokenFromHeader(request: Request): string | null {
     const authHeader = request.headers.authorization;
     if (!authHeader) {
       return null;
@@ -65,7 +66,7 @@ export class AccessTokenGuard extends AuthGuard('jwt_accessToken_guard') {
     return new TextDecoder().decode(plaintext);
   }
 
-  private async validateJwtToken(token: string, request: any) {
+  private async validateJwtToken(token: string, request: Request) {
     const secret = this.configService.get<string>('authConfig.token.jwtAccessTokenSecretKey');
     const decoded = this.jwtService.verify(token, {secret});
     request.user = decoded;

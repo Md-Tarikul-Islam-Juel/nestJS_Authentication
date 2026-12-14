@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, HttpException, HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { getClientIp } from '../security/client-ip.util';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../platform/redis/redis.service';
 import { LoggerService } from '../observability/logger/logger.service';
@@ -43,7 +44,7 @@ export class DDoSProtectionGuard implements CanActivate {
         }
 
         const request = context.switchToHttp().getRequest();
-        const ip = this.extractIP(request);
+        const ip = getClientIp(request);
 
         // Check if IP is already blocked
         const isBlocked = await this.redis.get(`ddos:blocked:${ip}`);
@@ -96,11 +97,4 @@ export class DDoSProtectionGuard implements CanActivate {
         return true;
     }
 
-    private extractIP(request: any): string {
-        const forwardedFor = request.headers['x-forwarded-for'];
-        if (forwardedFor) {
-            return forwardedFor.split(',')[0].trim();
-        }
-        return request.ip || 'unknown';
-    }
 }

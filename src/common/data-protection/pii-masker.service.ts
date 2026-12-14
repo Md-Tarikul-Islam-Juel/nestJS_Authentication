@@ -16,30 +16,27 @@ export class PiiMaskerService {
    * piiMasker.maskObject({ email: 'john@example.com', password: 'secret123' })
    * // Returns: { email: 'jo***@example.com', password: '[REDACTED]' }
    */
-  maskObject<T extends Record<string, any>>(obj: T | null | undefined): Partial<T> {
+  maskObject<T extends object>(obj: T | null | undefined): Partial<T> {
     if (!obj || typeof obj !== 'object') {
-      return {} as Partial<T>;
+      return {};
     }
 
-    const masked: Partial<T> = {};
+    const masked: Record<string, unknown> = {};
 
-    for (const [key, value] of Object.entries(obj)) {
+    for (const [key, value] of Object.entries(obj) as [string, unknown][]) {
       if (value === null || value === undefined) {
-        masked[key as keyof T] = value;
-        continue;
-      }
-
-      // Mask based on field name
-      if (this.isSensitiveField(key)) {
-        masked[key as keyof T] = this.maskSensitiveValue(key, value) as any;
+        masked[key] = value;
+      } else if (this.isSensitiveField(key)) {
+        // Mask based on field name
+        masked[key] = this.maskSensitiveValue();
       } else if (this.isPiiField(key)) {
-        masked[key as keyof T] = this.maskPiiValue(value) as any;
+        masked[key] = this.maskPiiValue(value);
       } else {
-        masked[key as keyof T] = value;
+        masked[key] = value;
       }
     }
 
-    return masked;
+    return masked as Partial<T>;
   }
 
   /**
@@ -76,7 +73,7 @@ export class PiiMaskerService {
     }
 
     if (typeof value === 'object') {
-      const maskedObject = this.maskObject(value as Record<string, any>);
+      const maskedObject = this.maskObject(value as Record<string, unknown>);
       const result: Record<string, unknown> = {};
       for (const [key, nestedValue] of Object.entries(maskedObject)) {
         result[key] = this.maskDeep(nestedValue);
@@ -110,14 +107,14 @@ export class PiiMaskerService {
   /**
    * Mask sensitive value (completely redact)
    */
-  private maskSensitiveValue(_fieldName: string, _value: any): string {
+  private maskSensitiveValue(): string {
     return '[REDACTED]';
   }
 
   /**
    * Mask PII value (partial mask)
    */
-  private maskPiiValue(value: any): string {
+  private maskPiiValue(value: unknown): string {
     const str = String(value);
 
     if (!str || str.length === 0) {

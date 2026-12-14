@@ -54,18 +54,6 @@ export interface OAuthUser {
 }
 
 /**
- * Request with user payload
- * Used for authenticated requests that include user information
- */
-export interface AuthenticatedRequest {
-  user: {
-    id: number;
-    email: string;
-    [key: string]: unknown;
-  };
-}
-
-/**
  * User with logout pin
  * Extends ExistingUserInterface to include logoutPin for token generation
  */

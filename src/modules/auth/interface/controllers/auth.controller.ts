@@ -5,25 +5,17 @@ import {ApiDoc} from '../../../../common/swagger/decorators';
 import {API_VERSIONS} from '../../../../common/version/version.constants';
 import {AUTH_ROUTES} from '../../../_shared/constants';
 import {AuthService} from '../../application/services/auth.service';
-import {LogoutService} from '../../application/services/logout.service';
 import type {AuthUser, OAuthUser} from '../../application/types';
 import {CurrentUser} from '../decorators/current-user.decorator';
 import {ChangePasswordDto, ForgetPasswordDto, ResendDto, SigninDto, SignupDto, VerificationDto} from '../dto/request';
 import {
-  ChangePasswordErrorResponseDto,
   ChangePasswordSuccessResponseDto,
-  ChangePasswordUnverifiedResponseDto,
-  ForgetPasswordErrorResponseDto,
   ForgetPasswordSuccessResponseDto,
+  LogoutResponseDto,
   RefreshTokenSuccessResponseDto,
-  ResendErrorResponseDto,
   ResendSuccessResponseDto,
   SigninSuccessResponseDto,
-  SigninUnauthorizedResponseDto,
-  SigninUserUnverifiedResponseDto,
-  SignupSuccessResponseDto,
-  SignupUserAlreadyExistResponseDto,
-  VerificationErrorResponseDto
+  SignupSuccessResponseDto
 } from '../dto/response';
 import {AccessTokenGuard} from '../guards/access-token.guard';
 import {RefreshTokenGuard} from '../guards/refresh-token.guard';
@@ -33,35 +25,31 @@ import {authSwagger} from '../swagger/auth.swagger';
 /** Access-token payload; `isForgetPassword` is set for tokens issued by the forget-password OTP flow. */
 type PasswordResetUser = AuthUser & {isForgetPassword?: boolean};
 
-type SigninResponse = SigninSuccessResponseDto | SigninUnauthorizedResponseDto | SigninUserUnverifiedResponseDto;
-type ChangePasswordResponse = ChangePasswordSuccessResponseDto | ChangePasswordErrorResponseDto | ChangePasswordUnverifiedResponseDto;
 
 /**
  * Thin HTTP adapter: validate DTO, attach auth context, delegate to the application service.
- * No business logic and no try/catch here; errors are formatted by the global ProblemDetailsFilter.
+ * Handlers return only the success shape. Failures are thrown as DomainErrors and rendered by the
+ * global ProblemDetailsFilter; their bodies are documented per status code in `authSwagger`.
  */
 @ApiTags('Auth')
 @Controller({path: AUTH_ROUTES.BASE, version: [API_VERSIONS.V1, API_VERSIONS.V2]})
 @UseInterceptors(TrackLastActivityInterceptor)
 export class AuthController {
-  constructor(
-    private readonly authService: AuthService,
-    private readonly logoutService: LogoutService
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
   // ── Registration & sign-in ────────────────────────────────────────────────
 
   @Post(AUTH_ROUTES.SIGNUP)
   @HttpCode(HttpStatus.CREATED)
   @ApiDoc(authSwagger.signup)
-  signup(@Body() dto: SignupDto): Promise<SignupSuccessResponseDto | SignupUserAlreadyExistResponseDto> {
+  signup(@Body() dto: SignupDto): Promise<SignupSuccessResponseDto> {
     return this.authService.signup(dto);
   }
 
   @Post(AUTH_ROUTES.SIGNIN)
   @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.signin)
-  signin(@Body() dto: SigninDto): Promise<SigninResponse> {
+  signin(@Body() dto: SigninDto): Promise<SigninSuccessResponseDto> {
     return this.authService.signin(dto);
   }
 
@@ -70,14 +58,14 @@ export class AuthController {
   @Post(AUTH_ROUTES.VERIFY_OTP)
   @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.verificationOtp)
-  verificationOtp(@Body() dto: VerificationDto): Promise<SigninSuccessResponseDto | VerificationErrorResponseDto> {
+  verificationOtp(@Body() dto: VerificationDto): Promise<SigninSuccessResponseDto> {
     return this.authService.verificationOtp(dto);
   }
 
   @Post(AUTH_ROUTES.RESEND_OTP)
   @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.resend)
-  resend(@Body() dto: ResendDto): Promise<ResendSuccessResponseDto | ResendErrorResponseDto> {
+  resend(@Body() dto: ResendDto): Promise<ResendSuccessResponseDto> {
     return this.authService.resend(dto);
   }
 
@@ -86,7 +74,7 @@ export class AuthController {
   @Post(AUTH_ROUTES.FORGET_PASSWORD)
   @HttpCode(HttpStatus.OK)
   @ApiDoc(authSwagger.forgetPassword)
-  forgetPassword(@Body() dto: ForgetPasswordDto): Promise<ForgetPasswordSuccessResponseDto | ForgetPasswordErrorResponseDto> {
+  forgetPassword(@Body() dto: ForgetPasswordDto): Promise<ForgetPasswordSuccessResponseDto> {
     return this.authService.forgetPassword(dto);
   }
 
@@ -94,7 +82,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(AccessTokenGuard)
   @ApiDoc(authSwagger.changePassword)
-  changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: PasswordResetUser): Promise<ChangePasswordResponse> {
+  changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: PasswordResetUser): Promise<ChangePasswordSuccessResponseDto> {
     return this.authService.changePassword(dto, user, user.isForgetPassword ?? false);
   }
 
@@ -113,9 +101,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(AccessTokenGuard)
   @ApiDoc(authSwagger.logout)
-  async logout(@CurrentUser() user: AuthUser): Promise<{success: boolean; message: string}> {
-    const message = await this.logoutService.logoutFromAllDevices(user.id);
-    return {success: true, message};
+  logout(@CurrentUser() user: AuthUser): Promise<LogoutResponseDto> {
+    return this.authService.logoutAll(user);
   }
 
   // ── OAuth (passport redirects on the entry routes; callbacks finish sign-in) ──

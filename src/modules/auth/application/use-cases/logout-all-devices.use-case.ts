@@ -3,15 +3,15 @@ import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import type { JtiAllowlistPort } from '../../domain/ports/jti-allowlist.port';
 import type { UserSessionIndexPort } from '../../domain/ports/user-session-index.port';
 import type { UserRepositoryPort } from '../../domain/ports/user.repository.port';
+import { LogoutAllDevicesCommand } from '../commands/logout-all-devices.command';
 import { JTI_ALLOWLIST_PORT, USER_REPOSITORY_PORT, USER_SESSION_INDEX_PORT } from '../di-tokens';
+import type { LogoutResult } from '../types/auth-results.type';
 
 /**
- * Logout Service
- * Application layer service for logout operations
- * Following Clean Architecture: depends only on domain ports
+ * Revoke every session of a user (all refresh-token JTIs in the allowlist).
  */
 @Injectable()
-export class LogoutService {
+export class LogoutAllDevicesUseCase {
   constructor(
     @Inject(USER_REPOSITORY_PORT)
     private readonly userRepository: UserRepositoryPort,
@@ -21,17 +21,18 @@ export class LogoutService {
     private readonly userSessionIndex: UserSessionIndexPort
   ) {}
 
-  async logoutFromAllDevices(userId: number): Promise<string> {
+  async execute(command: LogoutAllDevicesCommand): Promise<LogoutResult> {
     // Verify user exists and is not soft-deleted
-    const user = await this.userRepository.findById(userId);
-
+    const user = await this.userRepository.findById(command.userId);
     if (!user) {
       throw new UserNotFoundError();
     }
 
-    // Revoke all sessions for this user by clearing every allowlisted JTI
-    const revoked = await this.userSessionIndex.revokeAll(userId, sid => this.jtiAllowlist.getSessionJtiKey(sid));
+    const revoked = await this.userSessionIndex.revokeAll(command.userId, sid => this.jtiAllowlist.getSessionJtiKey(sid));
 
-    return revoked > 0 ? 'Logged out from all devices.' : 'No active sessions found.';
+    return {
+      success: true,
+      message: revoked > 0 ? 'Logged out from all devices.' : 'No active sessions found.'
+    };
   }
 }

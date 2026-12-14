@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { getClientIp } from '../security/client-ip.util';
 import { IPControlService } from '../security/ip-control.service';
 
 export const SKIP_IP_CHECK_KEY = 'skipIpCheck';
@@ -27,7 +28,7 @@ export class IPControlGuard implements CanActivate {
         }
 
         const request = context.switchToHttp().getRequest();
-        const ip = this.extractIP(request);
+        const ip = getClientIp(request);
 
         const isAllowed = await this.ipControl.isIpAllowed(ip);
         if (!isAllowed) {
@@ -40,11 +41,4 @@ export class IPControlGuard implements CanActivate {
         return true;
     }
 
-    private extractIP(request: any): string {
-        const forwardedFor = request.headers['x-forwarded-for'];
-        if (forwardedFor) {
-            return forwardedFor.split(',')[0].trim();
-        }
-        return request.ip || 'unknown';
-    }
 }

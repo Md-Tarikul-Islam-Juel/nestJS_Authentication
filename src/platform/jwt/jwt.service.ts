@@ -56,12 +56,12 @@ export class PlatformJwtService {
   /**
    * Verify and decrypt JWT token
    */
-  async verifyAndDecrypt(token: string, jwtSecret: string, jweSecret: string): Promise<any> {
+  async verifyAndDecrypt(token: string, jwtSecret: string, jweSecret: string): Promise<TokenPayload> {
     // Decrypt JWE if needed
     const decryptedToken = this.isJweToken(token) ? await this.decryptJweToken(token, jweSecret) : token;
 
     // Verify JWT
-    return this.jwtService.verify(decryptedToken, {secret: jwtSecret});
+    return this.jwtService.verify<TokenPayload>(decryptedToken, {secret: jwtSecret});
   }
 
   /**

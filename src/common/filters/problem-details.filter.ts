@@ -1,20 +1,11 @@
-import {
-    ArgumentsHost,
-    BadRequestException,
-    Catch,
-    ConflictException,
-    ExceptionFilter,
-    ForbiddenException,
-    HttpException,
-    HttpStatus,
-    Injectable,
-    NotFoundException,
-    UnauthorizedException
-} from '@nestjs/common';
+import {ArgumentsHost, BadRequestException, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { Request } from 'express';
+import type { Request, Response } from 'express';
 import { DomainError } from '../errors/domain-error';
 import { LoggerService } from '../observability/logger/logger.service';
+
+/** Request as seen by the filter; `id` is set by the request-id middleware when present. */
+type RequestWithId = Request & {id?: string};
 
 @Catch()
 @Injectable()
@@ -25,8 +16,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const contextType = host.getType();
     const isHttp = contextType === 'http';
 
-    let response: any;
-    let request: Request;
+    let response: Response;
+    let request: RequestWithId;
 
     try {
       response = host.switchToHttp().getResponse();
@@ -45,7 +36,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       if (isHttp && response.headersSent) {
         this.logger.warn('Response headers already sent, cannot send error response', 'ProblemDetailsFilter.catch()', undefined, {
           path: request?.url
-        } as any);
+        });
         return;
       }
 
@@ -62,7 +53,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       }
 
       // Enhanced error logging
-      const errorDetails: any = {
+      const errorDetails: Record<string, unknown> = {
         path: request.url,
         method: request.method,
         status,
@@ -82,7 +73,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       this.logger.error(
         `Status: ${status}, Message: ${message}`,
         'ProblemDetailsFilter.catch()',
-        exception instanceof Error ? exception.stack : (exception as any).stack,
+        exception instanceof Error ? exception.stack : undefined,
         errorDetails
       );
 
@@ -146,8 +137,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
   }
 
-  private handleDomainError(exception: DomainError, isHttp: boolean, response: any, request: Request): void {
-    const requestId = (request as any).id || request.headers['x-request-id'] || 'unknown';
+  private handleDomainError(exception: DomainError, isHttp: boolean, response: Response, request: RequestWithId): void {
+    const requestId = this.getRequestId(request);
 
     this.logger.error(`Domain Error: ${exception.message}`, 'ProblemDetailsFilter.handleDomainError()', exception.stack, {
       code: exception.code,
@@ -162,7 +153,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       if (response.headersSent) {
         this.logger.warn('Cannot send domain error - headers already sent', 'ProblemDetailsFilter.handleDomainError()', undefined, {
           path: request.url
-        } as any);
+        });
         return;
       }
 
@@ -264,16 +255,18 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
   }
 
-  private handlePrismaExceptions(exception: Prisma.PrismaClientKnownRequestError, isHttp: boolean, response: any, request?: Request) {
+  private handlePrismaExceptions(exception: Prisma.PrismaClientKnownRequestError, isHttp: boolean, response: Response, request?: RequestWithId) {
     let message = 'Prisma Client Known Request Error';
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
 
     switch (exception.code) {
-      case 'P2002':
-        const target = (exception as any).meta?.target;
-        message = `${target?.[0] || 'Field'} already exists`;
+      case 'P2002': {
+        const target = exception.meta?.target;
+        const field = Array.isArray(target) ? target[0] : undefined;
+        message = `${field || 'Field'} already exists`;
         status = HttpStatus.CONFLICT;
         break;
+      }
       case 'P2025':
         message = "Resource doesn't exist or you don't have permission";
         status = HttpStatus.NOT_FOUND;
@@ -289,31 +282,17 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     this.handleException(isHttp, response, status, message, request);
   }
 
-  private handleHttpExceptions(exception: HttpException, isHttp: boolean, response: any, request?: Request) {
-    const status = exception.getStatus();
-    const message = exception.message || 'Internal Server Error';
-
-    if (exception instanceof NotFoundException) {
-      this.handleException(isHttp, response, status, message, request);
-    } else if (exception instanceof BadRequestException) {
-      this.handleValidationException(exception, isHttp, response, request);
-    } else if (exception instanceof UnauthorizedException) {
-      this.handleException(isHttp, response, status, message, request);
-    } else if (exception instanceof ForbiddenException) {
-      this.handleException(isHttp, response, status, message, request);
-    } else if (exception instanceof ConflictException) {
-      this.handleException(isHttp, response, status, message, request);
-    } else {
-      this.handleException(isHttp, response, status, message, request);
-    }
+  /** Any non-validation HttpException: forward its own status and message. */
+  private handleHttpExceptions(exception: HttpException, isHttp: boolean, response: Response, request?: RequestWithId) {
+    this.handleException(isHttp, response, exception.getStatus(), exception.message || 'Internal Server Error', request);
   }
 
-  private handleValidationException(exception: BadRequestException, isHttp: boolean, response: any, request?: Request) {
+  private handleValidationException(exception: BadRequestException, isHttp: boolean, response: Response, request?: RequestWithId) {
     const status = exception.getStatus();
     const validationResponse = exception.getResponse();
 
     let message = 'Validation Error';
-    const messages = (validationResponse as any).message;
+    const messages = typeof validationResponse === 'object' ? (validationResponse as {message?: unknown}).message : validationResponse;
     if (Array.isArray(messages)) {
       message = messages.join(', ');
     } else if (typeof messages === 'string') {
@@ -323,7 +302,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     this.handleException(isHttp, response, status, message, request);
   }
 
-  private handleException(isHttp: boolean, response: any, status: number, message: string, request?: Request) {
+  private handleException(isHttp: boolean, response: Response, status: number, message: string, request?: RequestWithId) {
     // Validate response exists
     if (!response) {
       this.logger.error({
@@ -344,7 +323,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     try {
       if (isHttp) {
-        const requestId = request ? (request as any).id || request.headers['x-request-id'] || 'unknown' : 'unknown';
+        const requestId = request ? this.getRequestId(request) : 'unknown';
 
         // Check if it's an auth endpoint - return BaseResponseDto format
         const isAuthEndpoint = request?.url?.includes('/auth/');
@@ -414,15 +393,21 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     return titles[status] || 'Error';
   }
 
-  private extractMessage(message: any): string {
+  private getRequestId(request: RequestWithId): string {
+    const header = request.headers['x-request-id'];
+    return request.id || (Array.isArray(header) ? header[0] : header) || 'unknown';
+  }
+
+  private extractMessage(message: string | object): string {
     if (typeof message === 'string') {
       return message;
     }
-    if (typeof message.message === 'string') {
-      return message.message;
+    const inner = (message as {message?: unknown}).message;
+    if (typeof inner === 'string') {
+      return inner;
     }
-    if (Array.isArray(message.message)) {
-      return message.message.join(', ');
+    if (Array.isArray(inner)) {
+      return inner.join(', ');
     }
     return 'Internal Server Error';
   }

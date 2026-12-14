@@ -33,7 +33,7 @@ function defaultIdentifierExtractor(req: Request): string[] {
     identifiers.push(`email:${req.body.email.toLowerCase()}`);
   }
 
-  const userId = (req as any)?.user?.id;
+  const userId = (req.user as {id?: number} | undefined)?.id;
   if (userId) {
     identifiers.push(`user:${userId}`);
   }

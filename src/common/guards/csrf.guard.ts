@@ -3,6 +3,7 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -32,7 +33,7 @@ import { RedisService } from '../../platform/redis/redis.service';
 export const SKIP_CSRF_KEY = 'skip_csrf';
 /** CSRF token lifetime in seconds (1 hour). */
 export const CSRF_TOKEN_TTL_SECONDS = 3600;
-export const SkipCsrf = () => Reflector.prototype.constructor(SKIP_CSRF_KEY, true);
+export const SkipCsrf = () => SetMetadata(SKIP_CSRF_KEY, true);
 
 @Injectable()
 export class CsrfGuard implements CanActivate {
@@ -64,7 +65,7 @@ export class CsrfGuard implements CanActivate {
     }
 
     // Extract user ID from JWT token (set by AccessTokenGuard)
-    const userId = (request as any).user?.id;
+    const userId = (request.user as {id?: number} | undefined)?.id;
     if (!userId) {
       throw new UnauthorizedException('User not authenticated');
     }

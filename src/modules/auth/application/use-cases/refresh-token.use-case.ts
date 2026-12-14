@@ -1,7 +1,8 @@
-import {Inject, Injectable, UnauthorizedException} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import { JTI_ALLOWLIST_PORT, JTI_GENERATOR_PORT, JWT_SERVICE_PORT } from '../di-tokens';
 import {AUTH_MESSAGES} from '../../../_shared/constants';
+import {InvalidTokenError} from '../../domain/errors/invalid-token.error';
 import {UserNotFoundError} from '../../domain/errors/user-not-found.error';
 import {UserNotVerifiedError} from '../../domain/errors/user-not-verified.error';
 import {CommonAuthService} from '../services/common-auth.service';
@@ -48,13 +49,13 @@ export class RefreshTokenUseCase {
     const presentedSid = command.sid;
     const presentedJti = command.jti;
     if (!presentedSid || !presentedJti) {
-      throw new UnauthorizedException('Invalid token');
+      throw new InvalidTokenError();
     }
     const nextJti = this.jtiProvider.generateJti();
 
     const ok = await this.jtiAllowlist.rotateIfMatches(presentedSid, presentedJti, nextJti, refreshTtlSeconds);
     if (!ok) {
-      throw new UnauthorizedException('Invalid token');
+      throw new InvalidTokenError();
     }
 
     const tokens: Tokens = await this.jwtService.generateTokens(

@@ -1,4 +1,4 @@
-import {Controller, Get, UseGuards} from '@nestjs/common';
+import {Controller, Get, HttpCode, HttpStatus, Post, UseGuards} from '@nestjs/common';
 import {ApiBearerAuth, ApiTags} from '@nestjs/swagger';
 import {CSRF_TOKEN_TTL_SECONDS, CsrfGuard} from '../../../../common/guards/csrf.guard';
 import {ApiDoc} from '../../../../common/swagger/decorators';
@@ -29,8 +29,9 @@ export class CsrfController {
     return {csrfToken, expiresIn: CSRF_TOKEN_TTL_SECONDS};
   }
 
-  /** Revoke the user's CSRF token (called on logout). */
-  @Get('csrf-token/revoke')
+  /** Revoke the user's CSRF token (called on logout). State-changing, so POST, never GET. */
+  @Post('csrf-token/revoke')
+  @HttpCode(HttpStatus.OK)
   @ApiDoc(csrfSwagger.revokeCsrfToken)
   async revokeCsrfToken(@CurrentUser() user: AuthUser): Promise<{success: boolean}> {
     await this.csrfGuard.revokeToken(user.id);

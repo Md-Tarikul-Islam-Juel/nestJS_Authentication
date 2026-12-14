@@ -1,7 +1,8 @@
 import {Injectable} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {PassportStrategy} from '@nestjs/passport';
-import {Strategy, VerifyCallback} from 'passport-google-oauth20';
+import type {Request} from 'express';
+import {Profile, Strategy, VerifyCallback} from 'passport-google-oauth20';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
@@ -15,13 +16,18 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     });
   }
 
-  async validate(request: any, accessToken: string, refreshToken: string, profile: any, done: VerifyCallback): Promise<any> {
+  async validate(_request: Request, _accessToken: string, _refreshToken: string, profile: Profile, done: VerifyCallback): Promise<void> {
     try {
+      const email = profile.emails?.[0]?.value;
+      if (!email) {
+        done(new Error('Google account has no email'), false);
+        return;
+      }
       const user = {
         authorizerId: profile.id,
-        email: profile.emails[0].value,
-        firstName: profile.name.givenName,
-        lastName: profile.name.familyName,
+        email,
+        firstName: profile.name?.givenName,
+        lastName: profile.name?.familyName,
         loginSource: 'google'
       };
       done(null, user);

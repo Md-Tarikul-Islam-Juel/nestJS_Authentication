@@ -1,5 +1,6 @@
 import {CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor} from '@nestjs/common';
 import {Observable} from 'rxjs';
+import type {Request} from 'express';
 import {LOGGER_PORT} from '../../application/di-tokens';
 import {LastActivityTrackService} from '../../application/services/last-activity-track.service';
 import {LoggerPort} from '../../../../common/observability/logger/logger.port';
@@ -17,7 +18,7 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
     private readonly logger: LoggerPort
   ) {}
 
-  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
+  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const userId = this.extractUserId(context);
 
     // Don't block on activity tracking - fire and forget
@@ -53,8 +54,8 @@ export class TrackLastActivityInterceptor implements NestInterceptor {
   /**
    * Extract user ID from request object
    */
-  private getUserIdFromRequest(request: any): number | null {
-    const user = request?.user;
+  private getUserIdFromRequest(request: Request): number | null {
+    const user = request?.user as {id?: unknown} | undefined;
 
     if (!user) {
       return null;

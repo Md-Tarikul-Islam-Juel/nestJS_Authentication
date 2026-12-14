@@ -78,166 +78,107 @@ export class LoggerService implements NestLoggerService {
    * Log debug message
    * ⚠️ AUTOMATIC PII MASKING: All details and messages are automatically masked for PII
    */
-  debug(message: string, context?: string, ...args: any[]): void {
-    const maskedMessage = this.piiMasker.maskString(message);
-    const parsedArgs = this.parseArgs(args);
-    const maskedArgs = Object.keys(parsedArgs).length > 0 ? this.maskPiiInValue(parsedArgs) : {};
-
-    this.winstonLogger.debug(maskedMessage, {
+  debug(message: string, context?: string, ...args: unknown[]): void {
+    this.winstonLogger.debug(this.piiMasker.maskString(message), {
       context: context || this.getContext(),
-      ...maskedArgs
+      ...this.maskArgs(args)
     });
   }
 
   /**
    * Log info message
    */
-  log(message: string, context?: string, ...args: any[]): void {
+  log(message: string, context?: string, ...args: unknown[]): void {
     this.info(message, context, ...args);
   }
 
   /**
    * Log info message
+   * Accepts `info(message, context, details)` or legacy `info({message, details})`.
    * ⚠️ AUTOMATIC PII MASKING: All details and messages are automatically masked for PII
    */
-  info(message: string | object, context?: string, details?: any): void {
-    if (typeof message === 'string') {
-      const maskedMessage = this.piiMasker.maskString(message);
-      const maskedDetails = details ? this.maskPiiInValue(details) : undefined;
+  info(message: string | object, context?: string, details?: unknown): void {
+    const entry = this.normalizeEntry(message, undefined, details);
+    const maskedDetails = entry.details ? this.maskPiiInValue(entry.details) : undefined;
 
-      this.winstonLogger.info(maskedMessage, {
-        context: context || this.getContext(),
-        ...(maskedDetails && {details: maskedDetails})
-      });
-    } else {
-      // Support legacy format: info({message: string, details?: any})
-      const msgObj = message as any;
-      const maskedMessage = typeof msgObj.message === 'string' ? this.piiMasker.maskString(msgObj.message) : JSON.stringify(message);
-      const maskedDetails = msgObj.details ? this.maskPiiInValue(msgObj.details) : undefined;
-
-      this.winstonLogger.info(maskedMessage, {
-        context: context || this.getContext(),
-        ...(maskedDetails && {details: maskedDetails})
-      });
-    }
+    this.winstonLogger.info(entry.message, {
+      context: context || this.getContext(),
+      ...(maskedDetails ? {details: maskedDetails} : {})
+    });
   }
 
   /**
    * Log warning message
-   * Supports both NestJS standard: warn(message, context)
-   * and extended format: warn(message, context, stack, details)
-   *
+   * Supports NestJS `warn(message, context)`, extended `warn(message, context, stack, details)`,
+   * `warn(message, context, detailsObject)` and legacy `warn({message, details})`.
    * ⚠️ AUTOMATIC PII MASKING: All details and messages are automatically masked for PII
    */
-  warn(message: string | object, context?: string, stack?: string | any, details?: any): void {
-    // Handle legacy format: warn({message: string, details?: any})
-    if (typeof message === 'object' && message !== null && !(message instanceof Error)) {
-      let warnMessage = (message as any).message || JSON.stringify(message);
-      let warnDetails = details || (message as any).details;
-
-      // Automatic PII masking
-      warnMessage = typeof warnMessage === 'string' ? this.piiMasker.maskString(warnMessage) : warnMessage;
-      if (warnDetails) {
-        warnDetails = this.maskPiiInValue(warnDetails);
-      }
-      if (typeof stack === 'object' && !details) {
-        warnDetails = this.maskPiiInValue(stack);
-      }
-
-      this.winstonLogger.warn(warnMessage, {
-        context: context || this.getContext(),
-        ...(typeof stack === 'string' && {stack}),
-        ...(warnDetails && {details: warnDetails})
-      });
-      return;
-    }
-
-    // Standard NestJS format: warn(message: string, context?: string)
-    // Extended format: warn(message: string, context?: string, stack?: string, details?: any)
-    let warnMessage = typeof message === 'string' ? message : message instanceof Error ? message.message : String(message);
-    const warnStack = typeof stack === 'string' ? stack : undefined;
-    let warnDetails = typeof stack === 'object' ? stack : details;
-
-    // Automatic PII masking
-    warnMessage = this.piiMasker.maskString(warnMessage);
-    if (warnDetails) {
-      warnDetails = this.maskPiiInValue(warnDetails);
-    }
-
-    this.winstonLogger.warn(warnMessage, {
-      context: context || this.getContext(),
-      ...(warnStack && {stack: warnStack}),
-      ...(warnDetails && {details: warnDetails})
-    });
+  warn(message: string | object, context?: string, stack?: unknown, details?: unknown): void {
+    this.writeWithStack('warn', message, context, stack, details);
   }
 
   /**
    * Log error message
-   * Supports both NestJS standard: error(message, context, stack)
-   * and extended format: error(message, context, stack, details)
-   *
+   * Supports NestJS `error(message, context, stack)`, extended `error(message, context, stack, details)`,
+   * `error(message, context, detailsObject)` and legacy `error({message, stack, details})`.
    * ⚠️ AUTOMATIC PII MASKING: All details and messages are automatically masked for PII
    */
-  error(message: string | object, context?: string, stack?: string | any, details?: any): void {
-    // Handle legacy format: error({message: string, details?: any})
-    if (typeof message === 'object' && message !== null && !(message instanceof Error)) {
-      const errorMessage = (message as any).message || JSON.stringify(message);
-      const errorStack = stack || (message as any).stack;
-      let errorDetails = details || (message as any).details;
-
-      // Automatic PII masking in message
-      const maskedMessage = typeof errorMessage === 'string' ? this.piiMasker.maskString(errorMessage) : errorMessage;
-
-      // Automatic PII masking in details
-      if (errorDetails) {
-        errorDetails = this.maskPiiInValue(errorDetails);
-      }
-      if (typeof stack === 'object' && !details) {
-        errorDetails = this.maskPiiInValue(stack);
-      }
-
-      this.winstonLogger.error(maskedMessage, {
-        context: context || this.getContext(),
-        ...(errorStack && typeof errorStack === 'string' && {stack: errorStack}),
-        ...(errorDetails && {details: errorDetails})
-      });
-      return;
-    }
-
-    // Standard NestJS format: error(message: string, context?: string, stack?: string)
-    // Extended format: error(message: string, context?: string, stack?: string, details?: any)
-    let errorMessage = typeof message === 'string' ? message : message instanceof Error ? message.message : String(message);
-    const errorStack = typeof stack === 'string' ? stack : undefined;
-    let errorDetails = typeof stack === 'object' ? stack : details;
-
-    // Automatic PII masking in message
-    errorMessage = this.piiMasker.maskString(errorMessage);
-
-    // Automatic PII masking in details
-    if (errorDetails) {
-      errorDetails = this.maskPiiInValue(errorDetails);
-    }
-
-    this.winstonLogger.error(errorMessage, {
-      context: context || this.getContext(),
-      ...(errorStack && {stack: errorStack}),
-      ...(errorDetails && {details: errorDetails})
-    });
+  error(message: string | object, context?: string, stack?: unknown, details?: unknown): void {
+    this.writeWithStack('error', message, context, stack, details);
   }
 
   /**
    * Log verbose message
    * ⚠️ AUTOMATIC PII MASKING: All details and messages are automatically masked for PII
    */
-  verbose(message: string, context?: string, ...args: any[]): void {
-    const maskedMessage = this.piiMasker.maskString(message);
-    const parsedArgs = this.parseArgs(args);
-    const maskedArgs = Object.keys(parsedArgs).length > 0 ? this.maskPiiInValue(parsedArgs) : {};
-
-    this.winstonLogger.verbose(maskedMessage, {
+  verbose(message: string, context?: string, ...args: unknown[]): void {
+    this.winstonLogger.verbose(this.piiMasker.maskString(message), {
       context: context || this.getContext(),
-      ...maskedArgs
+      ...this.maskArgs(args)
     });
+  }
+
+  /** Shared warn/error path: normalizes the call shape, masks PII, writes to winston. */
+  private writeWithStack(level: 'warn' | 'error', message: string | object, context: string | undefined, stack: unknown, details: unknown): void {
+    const entry = this.normalizeEntry(message, stack, details);
+    const maskedDetails = entry.details ? this.maskPiiInValue(entry.details) : undefined;
+
+    this.winstonLogger[level](entry.message, {
+      context: context || this.getContext(5),
+      ...(entry.stack ? {stack: entry.stack} : {}),
+      ...(maskedDetails ? {details: maskedDetails} : {})
+    });
+  }
+
+  /**
+   * Resolve message/stack/details from the supported call shapes.
+   * A non-string `stack` argument is treated as details (NestJS-style `warn(msg, ctx, obj)`).
+   * The returned message is already PII-masked.
+   */
+  private normalizeEntry(message: string | object, stack: unknown, details: unknown): {message: string; stack?: string; details?: unknown} {
+    const stackAsDetails = typeof stack === 'object' && stack !== null ? stack : undefined;
+    let text: string;
+    let resolvedStack = typeof stack === 'string' ? stack : undefined;
+    let resolvedDetails: unknown = details ?? stackAsDetails;
+
+    if (typeof message === 'string') {
+      text = message;
+    } else if (message instanceof Error) {
+      text = message.message;
+    } else {
+      // Legacy object format: {message, stack?, details?}
+      const legacy = message as {message?: unknown; stack?: unknown; details?: unknown};
+      text = typeof legacy.message === 'string' ? legacy.message : JSON.stringify(message);
+      resolvedStack ??= typeof legacy.stack === 'string' ? legacy.stack : undefined;
+      resolvedDetails ??= legacy.details;
+    }
+
+    return {message: this.piiMasker.maskString(text), stack: resolvedStack, details: resolvedDetails};
+  }
+
+  private maskArgs(args: unknown[]): Record<string, unknown> {
+    const parsedArgs = this.parseArgs(args);
+    return Object.keys(parsedArgs).length > 0 ? (this.maskPiiInValue(parsedArgs) as Record<string, unknown>) : {};
   }
 
   /**
@@ -275,10 +216,10 @@ export class LoggerService implements NestLoggerService {
   /**
    * Parse additional arguments for logging
    */
-  private parseArgs(args: any[]): Record<string, any> {
+  private parseArgs(args: unknown[]): Record<string, unknown> {
     if (args.length === 0) return {};
     if (args.length === 1 && typeof args[0] === 'object' && args[0] !== null) {
-      return args[0];
+      return args[0] as Record<string, unknown>;
     }
     return {additionalData: args};
   }
@@ -309,9 +250,9 @@ export class LoggerService implements NestLoggerService {
     level: string;
     message: string;
     context?: string;
-    details?: any;
+    details?: unknown;
     stack?: string;
-    meta?: any;
+    meta?: Record<string, unknown>;
     isDevelopment: boolean;
   }): string {
     // ANSI color codes
@@ -417,9 +358,9 @@ export class LoggerService implements NestLoggerService {
       output += `${colors.dim}│${colors.reset} ${colors.bright}${colors.magenta}📦 Metadata${colors.reset}\n`;
       output += `${colors.dim}├${separator('─', CONTENT_WIDTH, colors.dim)}┤${colors.reset}\n`;
       try {
-        const metaObj: any = {};
+        const metaObj: Record<string, unknown> = {};
         filteredMeta.forEach(key => {
-          metaObj[key] = meta[key];
+          metaObj[key] = meta?.[key];
         });
         const formattedMeta = JSON.stringify(metaObj, null, 2);
         const metaLines = formattedMeta.split('\n');
@@ -520,7 +461,7 @@ export class LoggerService implements NestLoggerService {
    * This is called automatically for all log details to ensure PII is never exposed
    * Following DATABASE_STANDARDS.md: "masking/redaction at ORM & log layers"
    */
-  private maskPiiInValue(value: any): any {
+  private maskPiiInValue(value: unknown): unknown {
     if (value === null || value === undefined) {
       return value;
     }

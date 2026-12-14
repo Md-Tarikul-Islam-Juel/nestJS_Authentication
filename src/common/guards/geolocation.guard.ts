@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { getClientIp } from '../security/client-ip.util';
 import { ConfigService } from '@nestjs/config';
 import { GeolocationService } from '../security/geolocation.service';
 
@@ -38,7 +39,7 @@ export class GeolocationGuard implements CanActivate {
         }
 
         const request = context.switchToHttp().getRequest();
-        const ip = this.extractIP(request);
+        const ip = getClientIp(request);
 
         const location = this.geoService.getLocation(ip);
 
@@ -63,11 +64,4 @@ export class GeolocationGuard implements CanActivate {
         return true;
     }
 
-    private extractIP(request: any): string {
-        const forwardedFor = request.headers['x-forwarded-for'];
-        if (forwardedFor) {
-            return forwardedFor.split(',')[0].trim();
-        }
-        return request.ip || 'unknown';
-    }
 }

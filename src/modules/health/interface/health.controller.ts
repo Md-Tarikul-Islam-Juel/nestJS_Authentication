@@ -1,11 +1,11 @@
-import {Controller, Get} from '@nestjs/common';
+import {Controller, Get, Inject} from '@nestjs/common';
 import {ApiOperation, ApiResponse, ApiTags} from '@nestjs/swagger';
-import {PrismaService} from '../../platform/prisma/prisma.service';
+import {DATABASE_HEALTH_PORT, type DatabaseHealthPort} from '../application/database-health.port';
 
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(DATABASE_HEALTH_PORT) private readonly database: DatabaseHealthPort) {}
 
   @Get()
   @ApiOperation({summary: 'Health check endpoint'})
@@ -21,7 +21,7 @@ export class HealthController {
   @ApiOperation({summary: 'Readiness check endpoint'})
   @ApiResponse({status: 200, description: 'Service is ready'})
   async ready() {
-    await this.prisma.$queryRaw`SELECT 1`;
+    await this.database.ping();
     return {
       status: 'ready',
       timestamp: new Date().toISOString()
