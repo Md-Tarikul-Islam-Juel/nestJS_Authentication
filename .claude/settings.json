@@ -5,6 +5,16 @@
       "Write",
       "Bash",
       "WebFetch"
+    ],
+    "deny": [
+      "Read(./node_modules/**)",
+      "Read(./dist/**)",
+      "Read(./coverage/**)",
+      "Read(./postgres-data/**)",
+      "Read(./logs/**)",
+      "Read(./*.log)",
+      "Read(./package-lock.json)",
+      "Read(./graphify-out/**)"
     ]
   },
   "hooks": {
