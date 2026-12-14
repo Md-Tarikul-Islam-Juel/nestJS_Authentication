@@ -1,36 +1,49 @@
 ---
 name: nestjs-circular-dependency-resolver
-description: Detect, diagnose and remove circular dependencies in NestJS - module cycles, provider cycles, barrel-file import loops, "Nest can't resolve dependencies", forwardRef, madge. Use for any cycle error or A→B→A dependency question.
+description: Diagnose, fix and prevent circular dependencies - DI/module cycles, ESM import cycles ("before initialization"), barrel loops, forwardRef. Use on any cycle or "can't resolve dependencies" error.
 ---
 
 # Circular Dependency Resolver
 
-## Recognize the error
-| Symptom | Cycle type |
-|---|---|
-| `module at index [n] of X "imports" array is undefined` | module ↔ module (direct or transitive) |
-| `can't resolve dependencies of XService (?)… argument "YService" at index [0]` | provider ↔ provider, or Y not exported/imported |
-| `… argument dependency at index [0]` (no name) | file-level import cycle → token is `undefined` |
-| `Cannot read properties of undefined (reading 'prototype')` / class `undefined` at decorator time | barrel `index.ts` re-export loop |
+> Code samples use placeholder names (`A`, `B`, `Svc`, `TOKEN`) — replace with the real module's names; verify every import path exists.
 
-Not every "can't resolve" is a cycle: first check the provider is in `providers`, exported by its module, and that module is in `imports`; interface-typed params need `@Inject(TOKEN)`.
+## 1. Classify the error
+| Error | Graph | Go to |
+|---|---|---|
+| `module at index [n] of X "imports" array is undefined` | DI (modules) | 3 |
+| `can't resolve dependencies of X (?)… "Y" at index [n]` | DI (providers) — or not a cycle | 2 |
+| `… argument dependency at index [n]` (no name) | file imports (token undefined) | 3 |
+| `ReferenceError: Cannot access 'X' before initialization` | file imports under ESM (Nest 12/SWC/Vitest/Bun) | 3 |
+| `Cannot read properties of undefined (reading 'prototype')` | file imports via barrel `index.ts` | 3 |
 
-## Diagnose
-1. Start from the module/service named in the error; list its `imports` / constructor deps.
-2. Open each dependency and look for a back-reference (direct or via a third module).
-3. Check barrels: a file importing `'../order'` (index) that re-exports something importing back. Import the concrete file instead.
-4. Automate: `npx madge --circular --extensions ts src/` (graph: `--image graph.svg`, needs Graphviz). Add it to CI.
-5. Verify the fix: boot the app (`npm run build && node dist/main`) and madge reports no cycles.
+## 2. Rule out non-cycles first
+Y missing from `providers` · Y's module doesn't `export` it · Y's module not in `imports` · interface-typed param without `@Inject(TOKEN)`. Fix that and stop.
 
-## Fix (preferred order)
-1. **Remove the reason**: move the shared logic down into its own module both import (`A → Shared ← B`), or merge two services that are really one responsibility.
-2. **Port inversion** (Clean Architecture): consumer defines a port + Symbol token in its domain; provider module binds it (`{provide: USER_LOOKUP_PORT, useExisting: UserService}`) and exports the token. Dependency now points one way.
-3. **Events** for side effects (`@nestjs/event-emitter` or an outbox/queue): `emit('order.created', evt)` + `@OnEvent('order.created')`; no synchronous back-call.
-4. **Lazy lookup** for rare paths: `ModuleRef.get(Svc, {strict: false})` / `LazyModuleLoader` — loses compile-time wiring, use sparingly.
-5. **`forwardRef()` last resort** — both sides: `imports: [forwardRef(() => BModule)]` and `@Inject(forwardRef(() => BService))`. Leave a TODO to remove it.
+## 3. Locate the cycle
+- File graph: `npx madge --circular --extensions ts src/` (or `npx depcruise src --config`).
+- DI graph: follow `imports`/constructor deps from the named class until a back-edge; Nest Devtools (`snapshot: true` + `@nestjs/devtools-integration`) shows the module graph.
+- Barrel suspects: any `from '../x'` resolving to an `index.ts` → import the concrete file.
 
-## Prevent
-- One bounded context per module; never import another module's internals or its `index.ts` from inside it — only its exported public API.
-- Within a module, barrels only at layer boundaries; files inside a layer import siblings directly.
-- Domain never imports outward; entity relation cycles use IDs, not object graphs.
-- Watch for god modules (10+ imports) and modules importing each other's services just for one lookup → use a port.
+## 4. Fix — first option that applies
+1. Back-edge imports only types → `import type`. (Constructor-injected classes are runtime imports; won't help.)
+2. Shared logic → extract a lower module both import (`A → Shared ← B`), or merge services that are one responsibility.
+3. One side only needs a capability → port + Symbol token in the consumer's domain; provider module binds `{provide: TOKEN, useExisting: Svc}` and exports TOKEN.
+4. Side effect, no return value needed → event (`@nestjs/event-emitter`) or queue/outbox.
+5. Rare/heavy path → `ModuleRef.get(Svc, {strict: false})` at call time or `LazyModuleLoader` (also breaks ESM file cycles).
+6. Last resort → `forwardRef()` on **both** sides (`imports` + `@Inject(forwardRef(() => X))`) + TODO. DI graph only; never use the other instance in a constructor.
+
+Never: `Scope.REQUEST`/`TRANSIENT` as a fix · imports moved inside functions · `as any` token hacks.
+
+## 5. Verify
+`npm run build && node dist/main` boots (also under the ESM/test runner used) · cycle tool reports 0.
+
+## 6. Prevent (CI)
+`.dependency-cruiser.cjs` forbidden rules:
+```js
+{name: 'no-circular-at-runtime', severity: 'error', from: {}, to: {circular: true, dependencyTypesNot: ['type-only']}},
+{name: 'domain-is-pure', severity: 'error', from: {path: '/domain/'}, to: {path: ['/application/', '/infrastructure/', '/interface/', '@nestjs', '@prisma']}},
+{name: 'app-not-infra', severity: 'error', from: {path: '/application/'}, to: {path: ['/infrastructure/', '/interface/', '^src/platform/']}},
+{name: 'no-cross-module-internals', severity: 'error', from: {path: '^src/modules/([^/]+)/'}, to: {path: '^src/modules/(?!$1)[^/]+/(domain|infrastructure)/'}},
+```
+Plus ESLint `import-x/no-cycle` (`maxDepth` set) + `@typescript-eslint/consistent-type-imports`, and a boot smoke test (only catch for DI cycles).
+Design: one bounded context per module · import other modules only via their exported API · barrels only at layer boundaries · entities reference other aggregates by ID · module with 10+ imports = split it.

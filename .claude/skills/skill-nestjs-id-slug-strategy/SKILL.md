@@ -1,33 +1,30 @@
 ---
 name: nestjs-id-slug-strategy
-description: Snowflake BigInt IDs and URL slugs for every entity - generation location, utilities, JSON serialization, parsing, collisions, Prisma schema, anti-patterns. Use when creating entities/tables, IDs, slugs or ID route params.
+description: Snowflake BigInt IDs and URL slugs - generation, utilities, serialization, parsing, collisions. Use when creating entities/tables, IDs, slugs or ID route params.
 ---
 
-# ID & Slug Strategy
+# IDs & Slugs
 
-## Snowflake IDs (all PKs/FKs)
-- 64-bit `[41 timestamp][10 machine][12 seq]` → Prisma `id BigInt @id` (no default), FKs `BigInt`. Never `Int @default(autoincrement())` or UUID.
-- `SNOWFLAKE_MACHINE_ID` (0–1023) must be unique per running instance (K8s/replicas).
-- Utils `src/common/utils/snowflake.util.ts`:
-  - `nextSnowflakeId(): bigint` · `nextSnowflakeIdString(): string` · `nextSnowflakeIds(n): bigint[]`
-  - `parseSnowflakeId(str): bigint` (throws domain `INVALID_ID`) · `isValidSnowflakeId(v): boolean`
-  - `extractSnowflakeTimestamp(id): Date` — debugging/analytics only, never business logic.
-- **Generate in the use case**, pass to the repository port; repositories never create IDs.
+> **If the files/utilities named here don't exist in the current repo:** treat this skill as the spec — create them exactly as described (same paths, names, signatures) instead of inventing alternatives; never import a path you haven't verified exists.
+> Code samples use placeholder names (`shops`, `cmd`) — replace with the real module's names; verify every import path exists.
+
+## Snowflake IDs (every PK/FK)
+- `id BigInt @id` (no default); FKs `BigInt`. Unique `SNOWFLAKE_MACHINE_ID` (0–1023) per instance.
+- Generate in the **use case**, pass to the repository. Utils (`common/utils/snowflake.util.ts`): `nextSnowflakeId()`, `nextSnowflakeIdString()`, `nextSnowflakeIds(n)`, `parseSnowflakeId(s)` (throws `INVALID_ID`), `isValidSnowflakeId(v)`, `extractSnowflakeTimestamp(id)` (debug only).
+- API: decimal **strings**; `bigint-serializer.interceptor.ts` converts globally; response DTO `@ApiProperty({type: String}) id!: string`.
+- Route params: `@Param('id', ParseSnowflakePipe) id: bigint` (invalid → 400).
+
+## Slugs (resources with public URLs)
+- `^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤ 200 chars, diacritics stripped, random 10-char suffix.
+- Utils (`common/utils/slug.util.ts`): `toSlug(name)`, `slugWithRandomSuffix(base)` (default), `isValidSlug(s)`; `slugWithSuffix(base, n)` legacy only.
+- Prisma `slug String @unique @db.VarChar(200)` (or `@@unique([organizationId, slug])`).
+- Blank name → `<resource>-<id>`. P2002 on create → retry new suffix (max 3). Regenerate only when `name` changes.
+- Slugs for reads only; mutations use the ID.
 ```ts
 const id = nextSnowflakeId();
 const slug = slugWithRandomSuffix(toSlug(cmd.name) || `shop-${id}`);
-return this.shopRepo.create({id, slug, ...cmd});      // @Inject(SHOP_REPOSITORY_PORT) shopRepo: ShopRepositoryPort
+await this.shops.create({id, slug, ...cmd});
 ```
-- API: IDs are **decimal strings** (`id.toString()`), never raw bigint/number. Incoming params: `ParseSnowflakePipe` (`common/pipes/parse-snowflake.pipe.ts`) → bigint; invalid → 400.
-- BigInt → string globally via `common/interceptors/bigint-serializer.interceptor.ts`.
-- Response DTO fields: `@ApiProperty({type: String, example: '694455946444804097'}) id!: string`.
 
-## Slugs (any resource addressed by a public URL)
-- Format `^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤200 chars, diacritics stripped, always a random 10-char suffix.
-- Utils `src/common/utils/slug.util.ts`: `toSlug(name)` · `slugWithRandomSuffix(base)` (preferred) · `slugWithSuffix(base, n)` (legacy) · `randomSlugSuffix()` · `isValidSlug(s)`.
-- Prisma: `slug String @unique @db.VarChar(200)` (scope with `@@unique([orgId, slug])` when tenant-scoped).
-- Blank name → `"<resource>-<id>"`. Create collision (P2002 on slug) → retry with a new random suffix (max 3). Update → regenerate only when `name` changes; ignore collision with the same entity.
-- Slugs are for **reads** (`GET /shops/:slug`); all mutations use the Snowflake ID.
-
-## Anti-patterns
-autoincrement/UUID PKs · ID created in repository · bigint in JSON · numeric `suffix++` loops · re-slugging on every update · slug in PATCH/DELETE paths.
+## Never
+autoincrement/UUID PK · ID created in repository · bigint/number in JSON · `suffix++` loops · slug in PATCH/DELETE paths.

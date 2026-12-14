@@ -1,18 +1,18 @@
 # NestJS Authentication — Clean Architecture
 
 ## Architecture
-- `Interface (Controller) → Application (Service/UseCase) → Domain (Entity/Port) ← Infrastructure (Adapter)`
-- Domain: pure TypeScript (entities, value objects, ports). No NestJS, no Prisma.
-- Application: orchestration only; depends on domain ports via DI tokens, never on `platform/*` or interface DTOs.
-- Infrastructure: every file is `*.adapter.ts` and implements a domain port.
-- Interface: controllers + class-validator DTOs; Swagger docs live in `interface/swagger/`.
-- Structure reference: `guideline/PROJECT_STRUCTURE.md`.
+- `interface → application → domain ← infrastructure`; full law auto-loads from `.claude/rules/rule-nestjs-architectural-law.md` when editing `src/**/*.ts`. Patterns: skills `nestjs-*`.
 
 ## Coding Standards
 - Strict TypeScript; Prisma only inside repository adapters.
-- RFC 7807 (Problem Details) for errors; domain errors extend `DomainError`.
+- Errors via global `ProblemDetailsFilter` (`/auth/*` → `{success, message}`, others → RFC 7807); domain errors extend `DomainError`.
 - Barrel exports (`index.ts`) at layer boundaries.
-- Patterns and naming: `.claude/skills/skill-nestjs-*` — load only the skill relevant to the task.
+
+## Skill Use
+- Before writing or reviewing code, invoke the 1–2 `nestjs-*` skills that match the task (e.g. endpoint → rest-api + code-structure; schema → database-standards; error → error-handling). Never load all of them.
+- Skip skills for trivial edits (typos, renames, config tweaks) and pure questions you can answer from code already in context.
+- A loaded skill stays in context — don't re-invoke it in the same session unless it was compacted away.
+- Open a skill's `reference.md` only when the task touches that detail area.
 
 ## Token Budget Rules
 - Do NOT spawn subagents, agent pipelines, or workflows unless the user explicitly asks.

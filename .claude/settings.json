@@ -29,5 +29,17 @@
         ]
       }
     ]
+  },
+  "skillOverrides": {
+    "openspec-apply-change": "user-invocable-only",
+    "openspec-archive-change": "user-invocable-only",
+    "openspec-explore": "user-invocable-only",
+    "openspec-propose": "user-invocable-only",
+    "openspec-sync-specs": "user-invocable-only",
+    "openspec-update-change": "user-invocable-only",
+    "graphify": "user-invocable-only",
+    "skill-graphify": "user-invocable-only",
+    "llm-wiki": "user-invocable-only",
+    "skill-llm-wiki": "user-invocable-only"
   }
 }

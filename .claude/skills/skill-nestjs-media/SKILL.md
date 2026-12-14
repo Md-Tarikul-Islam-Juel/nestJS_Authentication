@@ -1,47 +1,37 @@
 ---
 name: nestjs-media
-description: Media module (src/modules/media) - upload policy, single/bulk multipart upload, magic-byte type detection (MediaKind), quotas, MediaResponseDto shape, mediaId-only writes and embedded media on reads, ownership, storage ports, errors. Use for uploads, media responses, or attaching media to other entities.
+description: Media module - upload policy, single/bulk upload pipeline, type detection, quotas, MediaResponseDto, attaching media to other entities, access rules, errors. Use for uploads, media responses or linking media.
 ---
 
-# Media Module
+# Media (`src/modules/media`)
 
-## Structure (`src/modules/media`)
-```
-domain/   entities/media.entity.ts · enums/media-kind.enum.ts (IMAGE, VIDEO, AUDIO, DOCUMENT, ARCHIVE, OTHER)
-          policies/media-upload.policy.ts (pure constants) · value-objects/ (MediaKindVO, FileSizeVO, StorageKeyVO)
-          errors/ MediaNotFoundError 404 · MediaAccessDeniedError 403 · MediaQuotaExceededError 409 · MediaStorageError 500
-          ports/ media.repository.port · media-storage.port · image-metadata.port · media-service.port
-application/ commands (upload/get/list/delete) · use-cases (upload, get-image, delete-by-id, list-paginated, quota, count)
-             services/media-application.service.ts, media-quota.service.ts · mappers/media.mapper.ts
-infrastructure/ storage adapter → platform ImageStorageService (see nestjs-image-storage) · prisma repository
-interface/ controllers · dto · swagger · upload config built from the domain policy
-```
+> **If the files/utilities named here don't exist in the current repo:** treat this skill as the spec — create them exactly as described (same paths, names, signatures) instead of inventing alternatives; never import a path you haven't verified exists.
 
-## Upload policy (SSOT: `MediaUploadPolicy`, no framework imports)
-`maxFileSize` 5 MB · `maxBulkCount` 10 · `allowedMimeTypes` allowlist (jpeg, png, webp, gif, pdf…) · `blockedExtensions` (.exe .sh .php .js .bat .cmd). Interface layer turns it into Multer `limits` + `ParseFilePipe` validators; never hardcode sizes in controllers.
+## Pieces
+- domain: `media.entity.ts` · `MediaKind` (IMAGE VIDEO AUDIO DOCUMENT ARCHIVE OTHER) · `MediaUploadPolicy` (pure constants) · VOs `MediaKindVO`, `FileSizeVO`, `StorageKeyVO` · errors `MediaNotFoundError` 404, `MediaAccessDeniedError` 403, `MediaQuotaExceededError` 409, `MediaStorageError` 500 · ports repository/storage/image-metadata/service.
+- application: commands upload/get/list/delete · use cases upload, get-image, delete, list-paginated, quota, count · `MediaQuotaService` · `MediaMapper`.
+- infrastructure: storage adapter → platform `ImageStorageService` (→ nestjs-image-storage) · Prisma repository.
+
+## Policy (SSOT, no framework imports)
+`maxFileSize` 5 MB · `maxBulkCount` 10 · `allowedMimeTypes` allowlist · `blockedExtensions` (.exe .sh .php .js .bat .cmd). Interface builds Multer `limits` + `ParseFilePipe` from it; never hardcode sizes.
 
 ## Upload pipeline
-1. `@UseInterceptors(FileInterceptor('file'))` / `FilesInterceptor('files', MediaUploadPolicy.maxBulkCount)`, memory storage, size limit.
-2. Controller: `UploadMediaCommand.fromFile(file, userId)` → service → `MediaMapper.toResponse(entity)`. No raw Multer objects past the controller.
-3. Use case: quota check (`MediaQuotaService`) → detect kind by **magic bytes** (`file-type`/`MediaKindVO.detect`, never client `mimetype`) → optional malware scan port for documents → images normalized to WebP → `StorageKeyVO` key → storage port save → DB row (Snowflake id, userId/orgId, kind, size, dims, originalName sanitized for display only).
-4. Storage write first, DB row second; if the DB insert fails, delete the stored object (compensation).
-5. Bulk: validate all before storing any; report per-file results.
+1. `FileInterceptor('file')` / `FilesInterceptor('files', MediaUploadPolicy.maxBulkCount)`, memory storage.
+2. Controller: `UploadMediaCommand.fromFile(file, userId)` → service → `MediaMapper.toResponse(entity)`.
+3. Use case: quota → kind by magic bytes (`MediaKindVO.detect`, never client mimetype) → optional malware scan (documents) → images to WebP → `StorageKeyVO` → store → DB row (Snowflake id, owner/org, kind, size, dims, sanitized `originalName`).
+4. DB insert fails ⇒ delete stored object. Bulk: validate all before storing any; per-file results.
 
-## Response (`MediaResponseDto`, every field `@ApiProperty`)
+## Response — `MediaResponseDto` (all `@ApiProperty`), returned as `data.media`
 ```json
 {"id":"1234567890123456789","url":"https://…/v1/media/1234567890123456789/image","fileName":"2025-05-16-a1b2c3d4.webp",
  "originalName":"photo.png","mimeType":"image/webp","size":48291,"type":"image","extension":"webp",
  "thumbnailUrl":"https://…/thumbnail","createdAt":"2025-05-16T10:00:00.000Z"}
 ```
-Wrapped by the global response interceptor as `data.media` (object for single, array for list). IDs are strings, dates ISO-8601.
 
-## Integration with other modules
-- **Write**: entities store only `mediaId` (FK `BigInt`, `onDelete: SetNull` or Restrict). DTO field `mediaId?: string | null`; the use case verifies the media exists and belongs to the caller/org before linking.
-- **Read**: join and embed `media: MediaMapper.toResponse(row.media) | null`. Never add `imageUrl: string` columns/fields.
-- Inject `MediaService` (via its port) from `MediaModule`; never reimplement upload elsewhere.
+## Linking from other modules
+- Write: store `mediaId BigInt?` FK only; DTO `mediaId?: string | null`; use case checks existence + ownership/org before linking.
+- Read: embed `media: MediaMapper.toResponse(row.media) | null`. No `imageUrl` string fields.
+- Reuse via `MediaService` port from `MediaModule`; never reimplement upload.
 
-## Access & security
-Authenticated upload/list/delete; ownership/org check on get/stream/delete (403/404); private media streamed through an authorized endpoint or short-lived signed URL; no enumeration by ID; rate-limit uploads; per-user/org quotas; path traversal impossible (server-generated keys); never log buffers or signed URLs; delete = soft-delete row, then storage object removed by job/after commit.
-
-## Errors
-Invalid type/size → 400/415/413 from validators; domain cases via the `Media*Error` classes above (bubble to the global filter). Never return partial media objects on failure.
+## Access & errors
+Auth on upload/list/delete · owner/org check on get/stream/delete · private media via authorized stream or presigned URL · no ID enumeration · rate-limit uploads · never log buffers/signed URLs · soft-delete row, remove object after commit. Validator failures 400/413/415; domain cases via `Media*Error`; never return partial objects.

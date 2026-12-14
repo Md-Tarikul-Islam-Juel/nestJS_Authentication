@@ -1,62 +1,50 @@
 ---
 name: nestjs-error-handling
-description: Error handling for this NestJS backend - DomainError hierarchy, ERROR_CODES, one global @Catch() filter producing RFC 7807, exception→HTTP mapping (Nest, Prisma, JWT), validation errors, logging and masking. Use when throwing, mapping or formatting errors.
+description: DomainError classes, ERROR_CODES, the global ProblemDetailsFilter (auth-endpoint vs RFC 7807 formats), exception→HTTP mapping. Use when throwing, catching, mapping or formatting errors.
 ---
 
-# Error Handling
+# Error Handling (nestJS_Authentication)
 
-## Flow
-`ValidationPipe (400) → Guards (401/403) → Controller → Use case (DomainError) → Adapter (Prisma errors)` → **one global `@Catch()` filter** → RFC 7807 response. Nothing else formats errors.
+All HTTP errors bubble to **one** filter: `ProblemDetailsFilter` (`common/filters/problem-details.filter.ts`, registered in `main.ts` via `useGlobalFilters`). GraphQL uses `GqlExceptionFilter` (`common/filters/gql-exception.filter.ts`, `APP_FILTER` in `app-graphql.module.ts`, currently disabled).
 
-## Files
-- `common/errors/domain-error.ts` — abstract base, zero HTTP imports:
+## Define
 ```ts
+// common/errors/domain-error.ts — no HTTP imports
 export abstract class DomainError extends Error {
-  constructor(message: string, public readonly code: ErrorCode, public readonly statusCode = 400) {
-    super(message); this.name = new.target.name;
-  }
+  constructor(message: string, public readonly code: string, public readonly statusCode = 400) { super(message); this.name = this.constructor.name; }
 }
-```
-- `common/errors/error-codes.ts` — `ERROR_CODES = {USER_NOT_FOUND: 'USER_NOT_FOUND', …} as const`; every code lives here (SSOT).
-- `common/errors/problem.ts` — `Problem.badRequest|unauthorized|forbidden|notFound|conflict(detail, code)` for guards that must build a payload themselves.
-- `common/filters/global-exception.filter.ts` — registered once (`APP_FILTER` or `app.useGlobalFilters`).
-- `modules/<m>/domain/errors/<condition>.error.ts` — one class per business condition:
-```ts
+// modules/auth/domain/errors/email-already-exists.error.ts
 export class EmailAlreadyExistsError extends DomainError {
-  constructor() { super('Email is already registered', ERROR_CODES.EMAIL_ALREADY_EXISTS, 409); }
+  constructor(email: string) { super(`Email ${email} already exists`, ERROR_CODES.EMAIL_ALREADY_EXISTS, 409); }
 }
 ```
+- Codes only from `ERROR_CODES` (`common/errors/error-codes.ts`): EMAIL_ALREADY_EXISTS, USER_NOT_FOUND, INVALID_CREDENTIALS, USER_NOT_VERIFIED, INVALID_OTP, OTP_EXPIRED, ACCOUNT_LOCKED, PASSWORD_POLICY_VIOLATION, DATABASE_ERROR, CACHE_ERROR, EMAIL_SERVICE_ERROR. Add new codes there first.
+- One class per condition in `modules/<m>/domain/errors/<condition>.error.ts`.
 
-## Mapping (inside the filter)
-| Exception | Status | code |
+## Two response formats (chosen by URL)
+| Request URL | Body |
+|---|---|
+| contains `/auth/` | `{"success": false, "message": "<message>"}` — matches the auth `BaseResponseDto` the clients expect |
+| anything else | RFC 7807: `{"type": "https://api.example.com/problems/<code-or-status>", "title", "status", "detail", "instance", "code"?, "traceId"}` |
+`traceId` = `request.id` or `x-request-id`. Special case: `INVALID_CREDENTIALS` on `/auth/change-password` → message `"Failed to change password"`. Changing either format is an API break → version it.
+
+## Mapping
+| Exception | Status | Message |
 |---|---|---|
-| `DomainError` | `e.statusCode` | `e.code` |
-| `BadRequestException` from ValidationPipe | 400 | `VALIDATION_ERROR`, one `errors[]` item per field `{field, message}` |
-| Prisma P2002 unique | 409 | `CONFLICT` (field from `meta.target`) |
-| Prisma P2025 not found | 404 | `NOT_FOUND` |
-| Prisma P2003 FK / P2014 relation | 409 / 400 | `CONFLICT` / `BAD_REQUEST` |
-| Prisma P2000 too long | 400 | `BAD_REQUEST` |
-| Prisma P2034 serialization/deadlock | 409 (client may retry) | `CONFLICT` |
-| `PrismaClientValidationError` | 400 (log as bug) | `BAD_REQUEST` |
-| `PrismaClientInitializationError` | 503 | `SERVICE_UNAVAILABLE` |
-| `TokenExpiredError` / `JsonWebTokenError` | 401 | `TOKEN_EXPIRED` / `INVALID_TOKEN` |
-| `ThrottlerException` | 429 + `Retry-After` | `TOO_MANY_REQUESTS` |
-| other `HttpException` | `getStatus()` | derived from status |
-| unknown `Error` | 500, message masked in production | `INTERNAL_ERROR` |
-
-## Response (RFC 7807, `Content-Type: application/problem+json`)
-```json
-{"type":"https://api.clemon.com/errors/problem-details","title":"Conflict","status":409,
- "detail":"Email is already registered","instance":"/v1/auth/signup","code":"EMAIL_ALREADY_EXISTS",
- "errors":[{"field":"email","message":"must be an email","code":"VALIDATION_ERROR"}],
- "meta":{"path":"/v1/auth/signup","method":"POST","traceId":"<x-request-id>","timestamp":"2026-01-01T00:00:00.000Z"}}
-```
-Built with `buildRFC7807ErrorResponse` / `buildRFC7807ValidationErrorResponse` (`common/response/response.helper.ts`); `meta.traceId` = the request's `x-request-id` (`common/observability/x-request-id.middleware.ts`). Success responses use a different envelope (see `nestjs-rest-api`).
+| `DomainError` | `statusCode` | `message` |
+| `BadRequestException` (ValidationPipe) | 400 | first/joined validation messages |
+| Prisma P2002 | 409 | `<field> already exists` |
+| Prisma P2025 | 404 | `Resource doesn't exist or you don't have permission` |
+| Prisma P2003 | 400 | `Error on deleting the resource` |
+| other Prisma known error | 500 | `Database operation failed` |
+| `PrismaClientValidationError` | 400 | `Database validation error` |
+| `PrismaClientInitializationError` | 503 | database connection message (details logged, not returned) |
+| other `HttpException` | its status | its message |
+| unknown | 500 | `Internal server error` |
+Gaps vs. the saas standard (fix when touching the filter): no P2034/P2014/P2000 mapping, no JWT error mapping, no `errors[]` field list, no `application/problem+json` content type.
 
 ## Rules
-- Domain/application throw `DomainError` subclasses only — never `HttpException`, never raw `Error` (incl. value-object validation).
-- Let errors bubble; `try/catch` only to add context and re-throw, translate an infra error into a domain error, or for explicit best-effort work (log + continue, e.g. "email failed but signup succeeded").
-- Never `catch` inside a UoW closure without re-throwing (it commits).
-- Codes from `ERROR_CODES` only; messages user-safe (no SQL, stack, internal IDs, or whether an email exists on auth endpoints).
-- Log 5xx with stack at `error`, 4xx at `warn` without stack; include traceId, method, path; redact PII/secrets (body passwords, tokens).
-- Check `response.headersSent` before writing. GraphQL context: separate GraphQL filter maps the same errors to `GraphQLError` extensions.
+- Domain/application throw `DomainError` subclasses only; never `HttpException` (two legacy `UnauthorizedException`s remain in `RefreshTokenUseCase` — replacing them changes the `/auth/refresh-token` 401 body).
+- `try/catch` only to add context and rethrow, translate infra → domain error, or for deliberate best-effort work (e.g. OTP email failure must not fail signup — log and continue). Never swallow inside a UoW closure.
+- Messages user-safe: no SQL, stack or internal IDs; auth errors must not reveal whether an account exists.
+- The filter already guards `headersSent` and has a fallback send path — keep both if editing it; log 5xx with stack, never log request passwords (body is redacted).

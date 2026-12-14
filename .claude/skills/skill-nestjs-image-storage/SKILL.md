@@ -1,43 +1,29 @@
 ---
 name: nestjs-image-storage
-description: Platform image storage on Cloudflare R2 - StoragePort, R2StorageAdapter (@aws-sdk/client-s3), ImageStorageService (magic-byte detection, WebP via Sharp, EXIF strip), storage key format, env vars, security, two-phase upload. Use for storage-layer work; for upload APIs/media objects use nestjs-media.
+description: Platform image storage on Cloudflare R2 - StoragePort, R2 adapter, ImageStorageService processing, key format, env, security. Use for storage-layer work; upload APIs → nestjs-media.
 ---
 
 # Image Storage (`src/platform/storage`)
 
+> **If the files/utilities named here don't exist in the current repo:** treat this skill as the spec — create them exactly as described (same paths, names, signatures) instead of inventing alternatives; never import a path you haven't verified exists.
+
 ## Layout
-```
-storage.module.ts · storage.di-tokens.ts (STORAGE_PORT) · storage-adapter.factory.ts (→ R2StorageAdapter)
-image/port/storage.port.ts            save · get · getUrl · delete · exists
-image/service/image-storage.service.ts  detect format → convert WebP → key → save
-image/adapter/r2-storage.adapter.ts      production
-image/adapter/vps-file-storage.adapter.ts local dev only — never wired in prod
-image/util/ storage-key.util.ts · image-format.util.ts · image-convert.util.ts · image-metadata.util.ts
-```
-Flow: `MediaController → UploadMediaUseCase → MediaStorageAdapter (module port) → ImageStorageService → StoragePort → R2`. Modules never call R2 or the S3 SDK directly.
+`storage.module.ts` · `storage.di-tokens.ts` (`STORAGE_PORT`) · `storage-adapter.factory.ts` (→ R2) · `image/port/storage.port.ts` (`save get getUrl delete exists`) · `image/service/image-storage.service.ts` · `image/adapter/r2-storage.adapter.ts` (prod) · `vps-file-storage.adapter.ts` (local dev only) · `image/util/` (key, format, convert, metadata).
+Flow: `MediaController → UploadMediaUseCase → MediaStoragePort adapter → ImageStorageService → StoragePort → R2`. Modules never touch R2/S3 SDK.
+
+## Processing
+size check → magic-byte format (`detectImageFormat`, allowlist JPEG/PNG/WebP/GIF) → Sharp: auto-rotate, strip metadata/EXIF, cap dimensions + pixel limit (decompression bombs), WebP q≈82 → read width/height → save. Corrupt/unsupported → 400/422.
 
 ## Keys
-- Format **`yyyy/mm/dd/yyyy-mm-dd-<nanoid11>.webp`** (zero-padded, lowercase, no leading/trailing `/`). `generateStorageKey()` / `isValidStorageKey()`.
-- Never derived from the client filename (path traversal). Postgres stores the key (`media.storageKey`); reads go DB → key → `StoragePort`; never list the bucket.
-
-## Processing (`ImageStorageService`)
-Validate size → `detectImageFormat()` by magic bytes (JPEG/PNG/WebP/GIF allowlist, not extension/mimetype header) → Sharp: auto-rotate, strip EXIF/metadata, cap dimensions, convert WebP (q≈82) → extract width/height → save. Reject decompression bombs (pixel limit) and corrupt images with 400/422.
+`yyyy/mm/dd/yyyy-mm-dd-<nanoid11>.webp` — zero-padded, lowercase, no leading/trailing `/`, never from client filename. `generateStorageKey()` / `isValidStorageKey()`. Postgres stores the key; reads go DB → key → port; never list the bucket.
 
 ## R2 adapter
 ```ts
-new S3Client({region: 'auto', endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-  credentials: {accessKeyId, secretAccessKey}, forcePathStyle: true,
-  requestHandler: new NodeHttpHandler({connectionTimeout: 5_000, requestTimeout: 30_000}),
-  maxAttempts: 3, retryMode: 'adaptive'});
+new S3Client({region: 'auto', endpoint: `https://${accountId}.r2.cloudflarestorage.com`, credentials, forcePathStyle: true,
+  requestHandler: new NodeHttpHandler({connectionTimeout: 5_000, requestTimeout: 30_000}), maxAttempts: 3, retryMode: 'adaptive'});
 ```
-`save` = PutObject with `Content-Type: image/webp`, `Cache-Control: public, max-age=31536000, immutable` · `get` = GetObject → Buffer · `getUrl` = `${R2_PUBLIC_URL}/${key}` (no call) · `delete` = DeleteObject (idempotent) · `exists` = HeadObject. Private assets → presigned GET URLs with short expiry instead of public URL.
-
-## Env (validated at construction, fail fast)
-`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` — read via `ConfigService`, never hardcoded.
-
-## Two-phase upload
-1. `POST /v1/media` (multipart) → stored, returns `{mediaId, url}`.
-2. Entity create/update sends only `mediaId`; the use case verifies the media belongs to the caller/org before linking. Orphaned uploads (never linked) are purged by a scheduled job.
+`save` PutObject + `Content-Type: image/webp` + `Cache-Control: public, max-age=31536000, immutable` · `getUrl` = `${R2_PUBLIC_URL}/${key}` · `delete` idempotent · `exists` HeadObject. Private assets → short-lived presigned GET.
+Env (validated at construction): `R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PUBLIC_URL`.
 
 ## Rules
-Authenticate uploads · per-user/org quotas and rate limits · delete object when the media row is deleted (after commit) · keys are immutable (new upload = new key, CDN-safe) · audit upload/delete with request id, no PII.
+Authenticated uploads · quotas + rate limits · keys immutable (new upload = new key) · delete object after the DB row is deleted/committed · orphan cleanup job · audit with requestId, no PII.

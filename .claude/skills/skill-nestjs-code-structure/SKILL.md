@@ -1,46 +1,46 @@
 ---
 name: nestjs-code-structure
-description: Exact templates and responsibilities for each artifact in this NestJS Clean Architecture backend - controller, request/response DTO, swagger, service, command, use case, mapper, entity, value object, domain error, port, repository adapter, module wiring. Use when creating or restructuring any of them.
+description: Templates and responsibilities for controller, DTO, command, service, use case, mapper, entity, value object, port, repository adapter and module wiring. Use when writing or restructuring any of them.
 ---
 
 # Code Structure
 
-**Flow**: `Controller (DTO → Command) → Service (facade) → UseCase (rules, ports, UoW) → Port ← Adapter (Prisma/Redis/SDK)`; result goes back up and is mapped to a Response DTO in the interface layer.
+> Code samples use placeholder names (`User`, `UsersController`, `USER_ROUTES`, `usersSwagger`, `CreateUserInput`) — replace with the real module's names; verify every import path exists.
 
-## Controller (`interface/controllers/<x>.controller.ts`)
+Flow: `Controller(DTO→Command) → Service → UseCase(ports, UoW) → Port ← Adapter`; result mapped to response DTO in the controller.
+
+## Controller
 ```ts
 @ApiTags('Users') @ApiBearerAuth()
 @Controller({path: USER_ROUTES.BASE, version: '1'})
 export class UsersController {
   constructor(private readonly users: UserService) {}
-
   @Post() @HttpCode(HttpStatus.CREATED) @ApiDoc(usersSwagger.create)
   @UseGuards(AccessTokenStrategy, OrgContextGuard, MembershipGuard, PermissionGuard)
   @RequirePermissions({resource: 'user', action: 'create'})
   async create(@Body() dto: CreateUserDto, @Req() req: AuthenticatedRequest): Promise<UserResponseDto> {
-    const user = await this.users.create(CreateUserCommand.fromInput(dto, req.user.id));
-    return UserMapper.toResponse(user);
+    return UserMapper.toResponse(await this.users.create(CreateUserCommand.fromInput(dto, req.user.id)));
   }
 }
 ```
-Only: validate (DTO), build command (+ auth context), call **service only** (never use cases/repos), map, explicit `@HttpCode`, route constants, swagger via `ApiDoc`, guards. No business logic, no try/catch.
+Only: DTO validation, command building (+auth context), call the **service**, map, `@HttpCode`, route constants, `@ApiDoc`, guards. No logic, no try/catch.
 
-## DTOs (`interface/dto/request|response/*.dto.ts`)
-Request: class-validator on every field (`@IsString() @MaxLength(100)`, `@IsOptional()`, `@Type(() => Number)` for query numbers, `@ValidateNested() @Type(() => X)`), `!:` for required, `@ApiProperty({example})`. Response: plain classes with `@ApiProperty`, IDs `string`, no secrets. DTOs never imported by application/domain.
+## DTO (`interface/dto/request|response`)
+Request: class-validator on every field (`@MaxLength` on strings, `@Type(() => Number)` for query numbers, `@ValidateNested() @Type()`), `@ApiProperty({example})`. Response: `@ApiProperty` on all fields, IDs as `string`, no secrets.
 
-## Command (`application/commands/<verb-noun>.command.ts`)
+## Command
 ```ts
 export class CreateUserCommand {
-  private constructor(public readonly email: string, public readonly name: string, public readonly actorId: bigint) {}
-  static fromInput(input: CreateUserInput, actorId: bigint) { return new CreateUserCommand(input.email.trim().toLowerCase(), input.name, actorId); }
+  private constructor(readonly email: string, readonly name: string, readonly actorId: bigint) {}
+  static fromInput(i: CreateUserInput, actorId: bigint) { return new CreateUserCommand(i.email.trim().toLowerCase(), i.name, actorId); }
 }
 ```
-Immutable `readonly` fields, factory method, input typed by an application interface (`application/types/*-inputs.type.ts`) that the DTO satisfies structurally; merges auth context. No logic beyond normalization.
+Immutable; input typed by `application/types/*-inputs.type.ts` (DTO satisfies it structurally).
 
-## Service (`application/services/<x>.service.ts`)
-Thin facade per bounded context: receives commands, calls one use case per method, returns entities/results. No HTTP, no Prisma, no direct repository use (put even simple CRUD in a use case).
+## Service
+Thin facade: command in → one use case → entity/result out. No HTTP, no Prisma, no repositories (even simple CRUD goes through a use case).
 
-## Use case (`application/use-cases/<verb-noun>.use-case.ts`)
+## Use case
 ```ts
 @Injectable()
 export class CreateUserUseCase {
@@ -53,39 +53,16 @@ export class CreateUserUseCase {
   }
 }
 ```
-One action each; inject ports by token; build entities (IDs here); throw domain errors; return domain entity or an application result type (`*-results.type.ts`), never DTOs.
+One action; ports by token; IDs generated here; domain errors; returns entity or result type.
 
-## Mapper
-- `application/mappers/<x>.mapper.ts`: `toResponse(entity | input)` → response shape; unwraps VOs (`email.getValue()`), bigint → string, null-safe defaults.
-- `infrastructure/prisma/<x>.prisma.mapper.ts`: `toDomain(row)` / `toPersistence(entity)`; only place that sees Prisma types.
+## Mappers
+`application/mappers/x.mapper.ts`: `toResponse(entity)` — unwrap VOs, bigint→string, null-safe. `infrastructure/prisma/x.prisma.mapper.ts`: `toDomain(row)`/`toPersistence(entity)` — only place with Prisma types.
 
-## Entity (`domain/entities/<x>.entity.ts`)
-Rich, framework-free: constructor with `public readonly` fields, secrets `private` + getter, static `create()` for new instances (validates invariants), behavior methods (`isLocked()`, `markVerified()` returning a new instance or mutating via controlled methods — never public setters). Reconstructed only by the Prisma mapper.
+## Entity / Value object
+- Entity: `public readonly` fields, secrets `private` + getter, `static create()` enforcing invariants, behaviour methods (`isLocked()`, `markVerified()`), no public setters; rebuilt only by the Prisma mapper.
+- VO: private ctor + `static create()` that validates and throws a domain error, immutable, sync, no I/O, `equals()`, `getValue()`.
 
-## Value object (`domain/value-objects/<x>.vo.ts`)
-```ts
-export class Email {
-  private constructor(private readonly value: string) {}
-  static create(raw: string): Email { const v = raw.trim().toLowerCase(); if (!EMAIL_RE.test(v)) throw new InvalidEmailFormatError(raw); return new Email(v); }
-  getValue() { return this.value; }  equals(o: Email) { return o.value === this.value; }
-}
-```
-Immutable, self-validating in factory, synchronous and pure (no ports/IO), equality by value, operations return new instances.
-
-## Domain error (`domain/errors/<condition>.error.ts`)
-`class UserNotFoundError extends DomainError { constructor() { super('User not found', ERROR_CODES.USER_NOT_FOUND, 404); } }` — see `nestjs-error-handling`.
-
-## Port (`domain/ports/<x>.repository.port.ts` | `<capability>.port.ts`)
-Interface only, domain types only (entities, VOs, primitives, `TransactionHandle`), named by capability; token in `application/di-tokens.ts`: `export const USER_REPOSITORY_PORT = Symbol('UserRepositoryPort')`.
-
-## Repository adapter (`infrastructure/prisma/<x>.repository.adapter.ts`)
-Implements the port; queries in an abstract base taking `Prisma.TransactionClient`; `@Injectable() XRepositoryAdapter extends Base { constructor(p: PrismaService) { super(p); } }`; tx-scoped subclass returned by `withTx(tx)`. Always filters soft-deleted rows and tenant; maps via the Prisma mapper; no business rules; no `$transaction` (UoW owns transactions).
-
-## Module wiring (`<context>.module.ts`)
-```ts
-providers: [UserService, CreateUserUseCase,
-  {provide: USER_REPOSITORY_PORT, useClass: UserRepositoryAdapter},
-  {provide: UNIT_OF_WORK_PORT, useClass: PrismaUnitOfWork}],
-controllers: [UsersController], exports: [UserService]
-```
-Verify with `npm run build` and a boot (DI errors only show at runtime).
+## Port / adapter / module
+- Port: interface of domain types only; token `export const X_PORT = Symbol('XPort')` in `application/di-tokens.ts`.
+- Repository adapter: queries in abstract base taking `Prisma.TransactionClient`; `@Injectable() XRepositoryAdapter extends Base { constructor(p: PrismaService) { super(p); } }`; `withTx(tx)` returns tx-scoped subclass; filters tenant + soft delete; no business rules; no `$transaction`.
+- Module: `providers: [Service, UseCase, {provide: X_PORT, useClass: XAdapter}]`, `exports: [Service]`. Verify with build + boot.

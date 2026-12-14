@@ -1,42 +1,37 @@
 ---
 name: nestjs-permission-role
-description: Organization-scoped RBAC/PBAC in this backend - roles with parent chains, normalized permissions (resource.action.scope), permission groups, per-user ALLOW/DENY overrides with expiry, wildcard resolution, guards/decorators (@RequirePermissions, OrgContextGuard, MembershipGuard), seeding and invariants. Use for any authorization, role or permission work.
+description: Organization-scoped RBAC in src/common/rbac - roles, permissions (resource.action.scope), groups, ALLOW/DENY overrides, resolution, guards/decorators, invariants. Use for any authorization, role or permission work.
 ---
 
-# Permissions & Roles (`src/common/rbac`)
+# Permissions & Roles
 
-## Model (Prisma)
-- **Tenant** = `Organization` (owns `Business`es). Membership = `UserOrganization(userId, organizationId, roleId, expiresAt?)`.
-- **Permission** = unique `(Resource, Action, Scope)` rows. Names: resources `organization, business, order, product, category, warehouse, customer, delivery_partner, report, *`; actions `create, read, update, delete, manage, *`; scopes `platform, organization, business, own`. Key format `resource.action` (e.g. `order.update`).
-- **Role** (`id` string like `r004`, `level` Platform|Organization, `parentRoleId` chain, `organizationId` null = system role): grants via `RolePermission` and `RolePermissionGroup`. `@@unique([name, organizationId])`.
-- **PermissionGroup** (org or global) → `GroupPermission(effect)`; assigned to roles (`RolePermissionGroup`) or users (`UserPermissionGroup`), each with optional `expiresAt`.
-- **PermissionOverride** `(userId, organizationId, permissionId) effect ALLOW|DENY, reason, expiresAt` — unique per user/org/permission.
-- All rows soft-deleted via `isDeleted`; every lookup filters `isDeleted: false` and active expiry (`expiresAt null or > now`).
+> **If the files/utilities named here don't exist in the current repo:** treat this skill as the spec — create them exactly as described (same paths, names, signatures) instead of inventing alternatives; never import a path you haven't verified exists.
+> Code samples use placeholder names (`order`, `UpdateOrderDto`) — replace with the real module's names; verify every import path exists.
 
-## Seeded system roles
-Platform: `r000 SYSTEM_SUPER_ADMIN`, `r00A SYSTEM_ADMIN`, `r00B SYSTEM_SUPPORT`. Organization: `r001 ORG_SUPER_ADMIN` (all), `r002 ORG_ADMIN → r003 ORG_MANAGER → r004 ORDER_MGR → r007 VIEWER`; `r005 INVENTORY_MGR`, `r006 CUSTOMER_SUPPORT` → `r007`. Seeded idempotently by `RbacSeedService` on bootstrap.
+## Model
+- Tenant `Organization`; membership `UserOrganization(userId, organizationId, roleId, expiresAt?)`.
+- `Permission` = unique (`Resource`, `Action`, `Scope`); key `resource.action`. Resources: organization, business, order, product, category, warehouse, customer, delivery_partner, report, `*`. Actions: create, read, update, delete, manage, `*`. Scopes: platform, organization, business, own.
+- `Role` (string id, `level` Platform|Organization, `parentRoleId` chain, `organizationId` null = system) → `RolePermission`, `RolePermissionGroup`.
+- `PermissionGroup` → `GroupPermission(effect)`; assigned to roles or users (`UserPermissionGroup`), optional `expiresAt`.
+- `PermissionOverride(userId, organizationId, permissionId, effect ALLOW|DENY, reason, expiresAt)`.
+- All filtered by `isDeleted: false` + active expiry.
+- Seeded (`RbacSeedService`): platform `r000 SYSTEM_SUPER_ADMIN`, `r00A SYSTEM_ADMIN`, `r00B SYSTEM_SUPPORT`; org `r001 ORG_SUPER_ADMIN`, `r002 ORG_ADMIN → r003 ORG_MANAGER → r004 ORDER_MGR → r007 VIEWER`, `r005 INVENTORY_MGR → r007`, `r006 CUSTOMER_SUPPORT → r007`.
 
-## Resolution (`RbacService.resolveEffectivePermissions(userId, orgId)`)
-1. Active memberships → role IDs → expand parent chain.
-2. Add role→group permissions, direct role permissions, then user-level groups (only groups of this org or global — never leak other orgs').
-3. Overrides: **DENY removes, always wins**; ALLOW adds.
-4. Expand wildcards (`*.*`, `resource.*`).
-Result: `Set<"resource.action">`. `resolveEffectivePermissionsDetailed` also returns scope + sources (role/group/user/override) for UIs/audits. `isOrgSuperAdmin` (role `r001`) short-circuits checks.
+## Resolution — `RbacService.resolveEffectivePermissions(userId, orgId)`
+memberships → role chain → role groups + direct role grants → user groups (this org or global only) → overrides (**DENY wins**, ALLOW adds) → wildcard expansion (`*.*`, `res.*`). `isOrgSuperAdmin` (r001) short-circuits. `…Detailed` adds scope + sources.
 
-## Protecting routes
+## Protect a route
 ```ts
 @UseGuards(AccessTokenStrategy, OrgContextGuard, MembershipGuard, PermissionGuard)
 @RequirePermissions({resource: 'order', actions: ['read', 'update']})
 @Patch(':id')
 update(@CurrentOrganizationId() orgId: string, @Param('id', ParseSnowflakePipe) id: bigint, @Body() dto: UpdateOrderDto) {}
 ```
-- `OrgContextGuard`: `X-Organization-Id` header → `req.organizationId`. `MembershipGuard`: active, unexpired membership required. `PermissionGuard`: needs ALL listed permissions (wildcards honoured); denials logged as `PERMISSION_DENIED` with user, org, endpoint, IP.
-- `@RequireRoles(...)` + `RolesGuard` only for coarse platform-level routes; prefer permissions. `@Public()` opts out.
-- `PermissionSyncService` discovers every `@RequirePermissions` at bootstrap and creates missing resource/action/permission rows — declaring the decorator is enough to register a new permission.
+`OrgContextGuard`: `X-Organization-Id` → `req.organizationId`. `MembershipGuard`: active membership. `PermissionGuard`: all listed perms required; denials logged `PERMISSION_DENIED`. `PermissionSyncService` registers every `@RequirePermissions` at boot. `@RequireRoles` + `RolesGuard` only for coarse platform routes; `@Public()` opts out.
 
-## Rules / invariants
-- Every org-scoped query also filters by `organizationId` (and `businessId` where relevant) inside the use case/repository — guards don't replace data scoping. `own` scope ⇒ additionally `createdBy/userId = current user`.
-- Never trust an org/business ID from the body for authorization; use `req.organizationId` and verify the target entity belongs to it (404, not 403, for cross-tenant IDs).
-- Seeded system roles (`organizationId` null) are immutable/undeletable; only one `SYSTEM_SUPER_ADMIN`; the org owner's `ORG_SUPER_ADMIN` membership can't be removed; only higher roles may assign/modify roles below them.
-- Granting/revoking roles, groups or overrides is audited (actor, target, permission, reason) and requires `reason` for overrides.
-- Cache effective permissions per `(userId, orgId)` only with invalidation on any role/group/override/membership change; expiry-based grants must lapse without a deploy.
+## Invariants
+- Use cases still filter by `organizationId` (+ `businessId`); `own` scope ⇒ also `createdBy = user`. Cross-tenant ID → 404.
+- Authorization context comes from `req.organizationId`, never the body.
+- System roles immutable; one `SYSTEM_SUPER_ADMIN`; owner's `ORG_SUPER_ADMIN` membership undeletable; users may only grant roles below their own.
+- Role/group/override changes audited; overrides require `reason`.
+- Cached permissions keyed `(userId, orgId)` must be invalidated on any membership/role/group/override change; expiries lapse without deploys.
