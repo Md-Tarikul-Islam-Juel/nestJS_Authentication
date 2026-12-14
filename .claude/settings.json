@@ -28,6 +28,19 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "timeout": 120,
+            "command": "f=$(jq -r '.tool_input.file_path // .tool_response.filePath // empty' 2>/dev/null); case \"$f\" in */graphify-out/*) ;; *.ts|*.js) cd \"$CLAUDE_PROJECT_DIR\" && graphify update . >/dev/null 2>&1 ;; esac; exit 0"
+          }
+        ]
+      }
     ]
   },
   "skillOverrides": {

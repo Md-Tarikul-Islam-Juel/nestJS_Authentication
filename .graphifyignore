@@ -1,0 +1,8 @@
+# Keep the graph to application code
+.claude/
+graphify-out/
+dist/
+coverage/
+node_modules/
+prisma/migrations/
+*.md

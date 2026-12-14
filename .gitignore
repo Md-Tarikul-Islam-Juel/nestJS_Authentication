@@ -37,3 +37,6 @@ lerna-debug.log*
 .env
 combined.log
 error.log
+
+# graphify (generated knowledge graph)
+/graphify-out
