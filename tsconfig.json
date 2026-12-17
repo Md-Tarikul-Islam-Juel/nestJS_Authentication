@@ -6,10 +6,10 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
-    "target": "ES2021",
+    "target": "ES2023",
+    "useDefineForClassFields": false,
     "sourceMap": true,
     "outDir": "./dist",
-    "baseUrl": "./",
     "ignoreDeprecations": "6.0",
     "incremental": true,
     "skipLibCheck": true,
@@ -26,16 +26,16 @@
     ],
     "paths": {
       "@common/*": [
-        "src/common/*"
+        "./src/common/*"
       ],
       "@config/*": [
-        "src/config/*"
+        "./src/config/*"
       ],
       "@modules/*": [
-        "src/modules/*"
+        "./src/modules/*"
       ],
       "@platform/*": [
-        "src/platform/*"
+        "./src/platform/*"
       ]
     }
   }
