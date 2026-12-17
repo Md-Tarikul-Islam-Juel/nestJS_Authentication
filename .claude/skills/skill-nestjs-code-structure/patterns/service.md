@@ -75,16 +75,27 @@ export class UsersService {
 }
 ```
 
-## Shared Application Services
+## Services Are Facades Only
 
-A second kind of service holds **one cohesive concern reused by several use cases** (e.g. `SessionTokenService` issuing/rotating tokens, `OtpService` storing/verifying OTPs). Use cases inject these; controllers never do. Logic used by a single use case stays inside that use case.
+An application service contains **no logic**: every method builds nothing, decides nothing, and calls exactly **one** use case. All behaviour lives in use cases, the domain, or adapters.
+
+Use cases never call use cases, so logic shared by several use cases goes to:
+
+1. **The entity / a value object** when it is a pure rule (`user.isLocked()`, `user.markAsVerified()`).
+2. **A port + infrastructure adapter** when it involves I/O or technical work. Use cases inject the port by token; the adapter owns the details:
+   - `SessionTokensPort` → `SessionTokensAdapter` (sid/jti, allowlist, session index, JWT signing)
+   - `OtpPort` → `OtpAdapter` (generate/store/email, constant-time single-use consume, lockout counting)
+   - `UserActivityPort` → `UserActivityAdapter` (best-effort "last seen", batch flush primitives)
+
+❌ Never create a "shared application service" with logic (`UserService`, `OtpService`, `CommonAuthService`, `*Helper`): logic piles up there with no owner and use cases stop being the single place for an action's rules.
+
+Logic used by a single use case stays inside that use case (private methods are fine).
 
 ## Service Naming
 
 | Pattern                       | Example                                          |
 | ----------------------------- | ------------------------------------------------ |
 | `<Domain>Service` (facade)    | `UsersService`, `AuthService`, `OrdersService`  |
-| `<Concern>Service` (shared)   | `SessionTokenService`, `OtpService`             |
 | File: `<name>.service.ts`     | `users.service.ts`                               |
 
 ## Use Case vs Repository
@@ -98,7 +109,7 @@ Services **always** call a use case — even simple CRUD (`GetUserByIdUseCase`).
 3. **Accept Commands/Queries** - Built by the controller with `fromInput()`.
 4. **Return Entities or result types** - Domain entities (or `{ user, tokens }`-style results); the controller maps them.
 5. **Single Responsibility** - One domain per facade service.
-6. **No use case → use case calls** - Share logic through a shared application service or the entity.
+6. **No use case → use case calls** - Share logic through the entity / value objects or a port + adapter.
 
 ## Do's and Don'ts
 
@@ -108,7 +119,8 @@ Services **always** call a use case — even simple CRUD (`GetUserByIdUseCase`).
 | ✅ Keep services thin                      | ❌ Make services do everything       |
 | ✅ Accept Commands/Queries                 | ❌ Accept HTTP DTOs directly         |
 | ✅ Return Domain Entities                  | ❌ Return Response DTOs              |
-| ✅ Inject use cases (facade)               | ❌ Inject repositories or controllers |
+| ✅ Inject use cases only                   | ❌ Inject repositories, ports, or controllers |
+| ✅ Shared logic in domain or port+adapter  | ❌ "Helper" services with logic used by use cases |
 | ✅ One domain per service                  | ❌ Mix multiple domains              |
 | ✅ Use events for side effects             | ❌ Call external services directly   |
 | ✅ Let domain errors propagate             | ❌ Throw or handle HTTP errors       |

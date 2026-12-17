@@ -185,6 +185,57 @@ export class RedisService {
     }
   }
 
+  // ── Strict operations (throw on failure / timeout; used where correctness matters) ──
+
+  /**
+   * Atomically delete `key` only if it still holds `value` (compare-and-delete via Lua).
+   * Returns true when this call deleted it — the basis for single-use secrets (OTP).
+   */
+  async deleteIfEquals(key: string, value: string): Promise<boolean> {
+    await this.ensureConnected();
+    const script = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end";
+    const deleted = await withTimeout(
+      this.redisClient.eval(script, 1, key, value) as Promise<number>,
+      DEFAULT_IO_TIMEOUT_MS,
+      `Redis deleteIfEquals timeout for ${key}`
+    );
+    return deleted === 1;
+  }
+
+  /** Atomically read and delete a key (GETDEL). */
+  async getdel(key: string): Promise<string | null> {
+    await this.ensureConnected();
+    return withTimeout(this.redisClient.getdel(key), DEFAULT_IO_TIMEOUT_MS, `Redis getdel timeout for ${key}`);
+  }
+
+  /** SET NX EX — true when the key was created (e.g. a distributed lock). */
+  async setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+    await this.ensureConnected();
+    const result = await withTimeout(
+      this.redisClient.set(key, value, 'EX', ttlSeconds, 'NX'),
+      DEFAULT_IO_TIMEOUT_MS,
+      `Redis setIfAbsent timeout for ${key}`
+    );
+    return result === 'OK';
+  }
+
+  /** Non-blocking key iteration with SCAN (never KEYS in production paths). */
+  async scan(pattern: string, batchSize = 500): Promise<string[]> {
+    await this.ensureConnected();
+    const keys: string[] = [];
+    let cursor = '0';
+    do {
+      const [next, batch] = await withTimeout(
+        this.redisClient.scan(cursor, 'MATCH', pattern, 'COUNT', batchSize),
+        DEFAULT_IO_TIMEOUT_MS,
+        'Redis scan timeout'
+      );
+      cursor = next;
+      keys.push(...batch);
+    } while (cursor !== '0');
+    return keys;
+  }
+
   // List operations
   async lrange(key: string, start: number, stop: number): Promise<string[]> {
     try {

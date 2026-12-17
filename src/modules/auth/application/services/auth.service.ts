@@ -3,6 +3,7 @@ import type {ChangePasswordCommand} from '../commands/change-password.command';
 import type {ForgetPasswordCommand} from '../commands/forget-password.command';
 import type {LogoutAllDevicesCommand} from '../commands/logout-all-devices.command';
 import type {OAuthSignInCommand} from '../commands/oauth-sign-in.command';
+import type {RecordUserActivityCommand} from '../commands/record-user-activity.command';
 import type {RefreshTokenCommand} from '../commands/refresh-token.command';
 import type {RegisterUserCommand} from '../commands/register-user.command';
 import type {ResendOtpCommand} from '../commands/resend-otp.command';
@@ -12,9 +13,11 @@ import type {VerifyOtpCommand} from '../commands/verify-otp.command';
 import type {Tokens} from '../../domain/ports/jwt-service.port';
 import type {OtpSentResult, RegisterResult, SessionResult, SignInResult} from '../types/auth-results.type';
 import {ChangePasswordUseCase} from '../use-cases/change-password.usecase';
+import {FlushUserActivityUseCase, type FlushUserActivityResult} from '../use-cases/flush-user-activity.usecase';
 import {ForgetPasswordUseCase} from '../use-cases/forget-password.usecase';
 import {LogoutAllDevicesUseCase} from '../use-cases/logout-all-devices.usecase';
 import {OAuthSignInUseCase} from '../use-cases/oauth-sign-in.usecase';
+import {RecordUserActivityUseCase} from '../use-cases/record-user-activity.usecase';
 import {RefreshTokenUseCase} from '../use-cases/refresh-token.usecase';
 import {RegisterUserUseCase} from '../use-cases/register-user.usecase';
 import {ResendOtpUseCase} from '../use-cases/resend-otp.usecase';
@@ -43,7 +46,10 @@ export class AuthService {
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly logoutAllDevicesUseCase: LogoutAllDevicesUseCase,
     // OAuth
-    private readonly oAuthSignInUseCase: OAuthSignInUseCase
+    private readonly oAuthSignInUseCase: OAuthSignInUseCase,
+    // Activity
+    private readonly recordUserActivityUseCase: RecordUserActivityUseCase,
+    private readonly flushUserActivityUseCase: FlushUserActivityUseCase
   ) {}
 
   // ── Sign-up & sign-in ─────────────────────────────────────────────────────
@@ -94,5 +100,21 @@ export class AuthService {
 
   async oAuthSignIn(command: OAuthSignInCommand): Promise<SessionResult> {
     return this.oAuthSignInUseCase.execute(command);
+  }
+
+  // ── Activity ──────────────────────────────────────────────────────────────
+
+  async recordActivity(command: RecordUserActivityCommand): Promise<void> {
+    return this.recordUserActivityUseCase.execute(command);
+  }
+
+  /**
+   * Save pending "last seen" times from the activity cache (`UserActivityPort`) to the user store
+   * (`UserRepositoryPort.updateLastActivityAt`); no direct cache or DB access here or in the use case.
+   * Called by the scheduled job; returns `flushed`/`failed` counts, or `skipped: true`
+   * when tracking is disabled or another instance is already flushing.
+   */
+  async flushUserActivity(): Promise<FlushUserActivityResult> {
+    return this.flushUserActivityUseCase.execute();
   }
 }

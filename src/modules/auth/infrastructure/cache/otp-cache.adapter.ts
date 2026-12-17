@@ -19,7 +19,7 @@ export class OtpCacheAdapter implements OtpCachePort {
     return this.redis.get(`otp:${email}`);
   }
 
-  async delete(email: string): Promise<void> {
-    await this.redis.del(`otp:${email}`);
+  async consumeIfMatches(email: string, otp: string): Promise<boolean> {
+    return this.redis.deleteIfEquals(`otp:${email}`, otp);
   }
 }

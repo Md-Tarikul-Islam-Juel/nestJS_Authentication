@@ -2,10 +2,10 @@ import {Inject, Injectable} from '@nestjs/common';
 import {InvalidOtpError} from '../../domain/errors/invalid-otp.error';
 import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {VerifyOtpCommand} from '../commands/verify-otp.command';
-import {USER_REPOSITORY_PORT} from '../di-tokens';
-import {LastActivityTrackService} from '../services/last-activity-track.service';
-import {OtpService} from '../services/otp.service';
-import {SessionTokenService} from '../services/session-token.service';
+import {OTP_PORT, SESSION_TOKENS_PORT, USER_ACTIVITY_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import type {UserActivityPort} from '../../domain/ports/user-activity.port';
+import type {OtpPort} from '../../domain/ports/otp.port';
+import type {SessionTokensPort} from '../../domain/ports/session-tokens.port';
 import type {SessionResult} from '../types/auth-results.type';
 
 /**
@@ -15,9 +15,9 @@ import type {SessionResult} from '../types/auth-results.type';
 export class VerifyOtpUseCase {
   constructor(
     @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
-    private readonly otpService: OtpService,
-    private readonly sessionTokens: SessionTokenService,
-    private readonly lastActivity: LastActivityTrackService
+    @Inject(OTP_PORT) private readonly otp: OtpPort,
+    @Inject(SESSION_TOKENS_PORT) private readonly sessionTokens: SessionTokensPort,
+    @Inject(USER_ACTIVITY_PORT) private readonly userActivity: UserActivityPort
   ) {}
 
   async execute(command: VerifyOtpCommand): Promise<SessionResult> {
@@ -27,15 +27,13 @@ export class VerifyOtpUseCase {
       throw new InvalidOtpError();
     }
 
-    // Checks lockout, counts failed attempts, throws InvalidOtpError / AccountLockedError
-    await this.otpService.verifyOtp(command.email, command.otp);
-    // Single use
-    await this.otpService.deleteOtp(command.email);
+    // Lock check, constant-time compare, single-use consume; failures count toward a lockout
+    await this.otp.consume(user, command.otp);
 
     if (!user.verified) {
       await this.userRepository.updateVerificationStatus(user.id, true);
     }
-    await this.lastActivity.updateLastActivityInDB(user.id);
+    await this.userActivity.record(user.id);
 
     const verifiedUser = user.verified ? user : user.markAsVerified();
     const tokens = await this.sessionTokens.startSession(verifiedUser);

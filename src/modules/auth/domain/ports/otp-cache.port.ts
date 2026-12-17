@@ -22,5 +22,9 @@ export interface OtpCachePort {
    * Delete OTP from cache
    * @param email - User email address (used as cache key)
    */
-  delete(email: string): Promise<void>;
+  /**
+   * Atomically delete the OTP only if it still equals `otp` (compare-and-delete).
+   * Returns true when this call consumed it — guarantees single use under concurrency.
+   */
+  consumeIfMatches(email: string, otp: string): Promise<boolean>;
 }

@@ -6,8 +6,8 @@ import type {PasswordHasherPort} from '../../domain/ports/password-hasher.port';
 import type {UserSessionIndexPort} from '../../domain/ports/user-session-index.port';
 import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {ResetPasswordCommand} from '../commands/reset-password.command';
-import {JTI_ALLOWLIST_PORT, PASSWORD_HASHER_PORT, USER_REPOSITORY_PORT, USER_SESSION_INDEX_PORT} from '../di-tokens';
-import {OtpService} from '../services/otp.service';
+import {JTI_ALLOWLIST_PORT, OTP_PORT, PASSWORD_HASHER_PORT, USER_REPOSITORY_PORT, USER_SESSION_INDEX_PORT} from '../di-tokens';
+import type {OtpPort} from '../../domain/ports/otp.port';
 
 /**
  * Forgotten password: verify the OTP sent by `forget-password`, set the new password,
@@ -19,7 +19,7 @@ export class ResetPasswordUseCase {
 
   constructor(
     configService: ConfigService,
-    private readonly otpService: OtpService,
+    @Inject(OTP_PORT) private readonly otp: OtpPort,
     @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
     @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
     @Inject(USER_SESSION_INDEX_PORT) private readonly userSessionIndex: UserSessionIndexPort,
@@ -35,10 +35,8 @@ export class ResetPasswordUseCase {
       throw new InvalidOtpError();
     }
 
-    // Checks lockout, counts failed attempts, throws InvalidOtpError / AccountLockedError
-    await this.otpService.verifyOtp(command.email, command.otp);
-    // Single use: consume the OTP before anything else can reuse it
-    await this.otpService.deleteOtp(command.email);
+    // Lock check, constant-time compare, single-use consume; failures count toward a lockout
+    await this.otp.consume(user, command.otp);
 
     const newHash = await this.passwordHasher.hash(command.newPassword, this.saltRounds);
     await this.userRepository.updatePassword(user.id, newHash);

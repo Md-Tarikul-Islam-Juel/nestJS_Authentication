@@ -117,7 +117,7 @@ No external calls (email, HTTP, queue) inside the transaction — do them after 
 5. **IDs** - Generate Snowflake ids with `nextSnowflakeId()` in the use case.
 6. **Return Entities** - Return Domain Entities (or result types); mappers run in the controller.
 7. **Error Handling** - Throw `DomainError` subclasses; never HTTP errors.
-8. **No use case → use case calls** - Share logic through a shared application service or the entity.
+8. **No use case → use case calls** - Share logic through the entity / value objects or a port + adapter (e.g. `SESSION_TOKENS_PORT`, `OTP_PORT`). Never through a helper service.
 
 ## Do's and Don'ts
 

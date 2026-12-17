@@ -18,7 +18,7 @@ export class UserSessionIndexAdapter implements UserSessionIndexPort {
   }
 
   async listSessions(userId: bigint): Promise<string[]> {
-    const keys = await this.redis.keys(this.memberKey(userId, '*'));
+    const keys = await this.redis.scan(this.memberKey(userId, '*')); // throws on failure: revoke-all must never silently skip sessions
     return keys.map(k => k.substring(k.lastIndexOf(':') + 1));
   }
 

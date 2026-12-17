@@ -12,7 +12,9 @@ import {EmailQueueModule} from '@platform/queue/email-queue.module';
 import {EmailQueueService} from '@platform/queue/services/email-queue.service';
 import {RedisModule} from '@platform/redis/redis.module';
 import {
-  ACTIVITY_CACHE_PORT,
+  USER_ACTIVITY_PORT,
+  SESSION_TOKENS_PORT,
+  OTP_PORT,
   DEV_OTP_VIEWER_PORT,
   EMAIL_SERVICE_PORT,
   JTI_ALLOWLIST_PORT,
@@ -26,9 +28,11 @@ import {
 } from './application/di-tokens';
 import type {DevOtpViewerPort} from './domain/ports/dev-otp-viewer.port';
 import {AuthService} from './application/services/auth.service';
-import {LastActivityTrackService} from './application/services/last-activity-track.service';
-import {OtpService} from './application/services/otp.service';
-import {SessionTokenService} from './application/services/session-token.service';
+import {FlushUserActivityUseCase} from './application/use-cases/flush-user-activity.usecase';
+import {RecordUserActivityUseCase} from './application/use-cases/record-user-activity.usecase';
+import {UserActivityFlushJob} from './interface/jobs/user-activity-flush.job';
+import {OtpAdapter} from './infrastructure/otp/otp.adapter';
+import {SessionTokensAdapter} from './infrastructure/session/session-tokens.adapter';
 import {ChangePasswordUseCase} from './application/use-cases/change-password.usecase';
 import {ForgetPasswordUseCase} from './application/use-cases/forget-password.usecase';
 import {LogoutAllDevicesUseCase} from './application/use-cases/logout-all-devices.usecase';
@@ -39,7 +43,7 @@ import {RegisterUserUseCase} from './application/use-cases/register-user.usecase
 import {ResendOtpUseCase} from './application/use-cases/resend-otp.usecase';
 import {SignInUseCase} from './application/use-cases/sign-in.usecase';
 import {VerifyOtpUseCase} from './application/use-cases/verify-otp.usecase';
-import {ActivityCacheAdapter} from './infrastructure/cache/activity-cache.adapter';
+import {UserActivityAdapter} from './infrastructure/cache/user-activity.adapter';
 import {DevOtpViewerAdapter} from './infrastructure/cache/dev-otp-viewer.adapter';
 import {OtpCacheAdapter} from './infrastructure/cache/otp-cache.adapter';
 import {EmailServiceMockAdapter} from './infrastructure/email/otp-email-dev.adapter';
@@ -92,9 +96,9 @@ import {PasswordValidator} from './interface/validators/password.validator';
     FacebookStrategy,
     // Application Layer
     AuthService,
-    LastActivityTrackService,
-    OtpService,
-    SessionTokenService,
+    RecordUserActivityUseCase,
+    FlushUserActivityUseCase,
+    UserActivityFlushJob,
     // Application Use Cases
     RegisterUserUseCase,
     SignInUseCase,
@@ -131,10 +135,10 @@ import {PasswordValidator} from './interface/validators/password.validator';
     },
     OtpCacheAdapter,
     {
-      provide: ACTIVITY_CACHE_PORT,
-      useClass: ActivityCacheAdapter
+      provide: USER_ACTIVITY_PORT,
+      useClass: UserActivityAdapter
     },
-    ActivityCacheAdapter,
+    UserActivityAdapter,
     {
       provide: JWT_SERVICE_PORT,
       useClass: JwtServiceAdapter
@@ -168,6 +172,14 @@ import {PasswordValidator} from './interface/validators/password.validator';
       provide: USER_SESSION_INDEX_PORT,
       useClass: UserSessionIndexAdapter
     },
+    {
+      provide: SESSION_TOKENS_PORT,
+      useClass: SessionTokensAdapter
+    },
+    {
+      provide: OTP_PORT,
+      useClass: OtpAdapter
+    },
     // Validators
     PasswordValidator,
     // Interceptors
@@ -177,6 +189,6 @@ import {PasswordValidator} from './interface/validators/password.validator';
     }
   ],
   // Public surface — keep in sync with ./index.ts
-  exports: [AuthService, LastActivityTrackService, AccessTokenGuard, PlatformJwtModule]
+  exports: [AuthService, AccessTokenGuard, PlatformJwtModule]
 })
 export class AuthModule {}

@@ -1,17 +1,14 @@
 import {Inject, Injectable} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
 import type {LoggerPort} from '@common/observability/logger/logger.port';
 import {InvalidCredentialsError} from '../../domain/errors/invalid-credentials.error';
 import {UserNotVerifiedError} from '../../domain/errors/user-not-verified.error';
-import type {EmailServicePort} from '../../domain/ports/email.service.port';
-import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
 import type {PasswordHasherPort} from '../../domain/ports/password-hasher.port';
 import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {SignInCommand} from '../commands/sign-in.command';
-import {EMAIL_SERVICE_PORT, LOGGER_PORT, OTP_GENERATOR_PORT, PASSWORD_HASHER_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
-import {LastActivityTrackService} from '../services/last-activity-track.service';
-import {OtpService} from '../services/otp.service';
-import {SessionTokenService} from '../services/session-token.service';
+import {LOGGER_PORT, OTP_PORT, PASSWORD_HASHER_PORT, SESSION_TOKENS_PORT, USER_ACTIVITY_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import type {OtpPort} from '../../domain/ports/otp.port';
+import type {SessionTokensPort} from '../../domain/ports/session-tokens.port';
+import type {UserActivityPort} from '../../domain/ports/user-activity.port';
 import type {SignInResult} from '../types/auth-results.type';
 
 /**
@@ -20,21 +17,14 @@ import type {SignInResult} from '../types/auth-results.type';
  */
 @Injectable()
 export class SignInUseCase {
-  private readonly otpExpireTime: number;
-
   constructor(
-    configService: ConfigService,
     @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
     @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
-    @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort,
-    @Inject(EMAIL_SERVICE_PORT) private readonly emailService: EmailServicePort,
     @Inject(LOGGER_PORT) private readonly logger: LoggerPort,
-    private readonly otpService: OtpService,
-    private readonly sessionTokens: SessionTokenService,
-    private readonly lastActivity: LastActivityTrackService
-  ) {
-    this.otpExpireTime = configService.getOrThrow<number>('authConfig.otp.otpExpireTime');
-  }
+    @Inject(OTP_PORT) private readonly otp: OtpPort,
+    @Inject(SESSION_TOKENS_PORT) private readonly sessionTokens: SessionTokensPort,
+    @Inject(USER_ACTIVITY_PORT) private readonly userActivity: UserActivityPort
+  ) {}
 
   async execute(command: SignInCommand): Promise<SignInResult> {
     const user = await this.userRepository.findByEmailString(command.email);
@@ -52,20 +42,14 @@ export class SignInUseCase {
       throw new UserNotVerifiedError();
     }
 
-    await this.lastActivity.updateLastActivityInDB(user.id);
+    await this.userActivity.record(user.id);
 
     if (user.mfaEnabled) {
-      await this.sendMfaOtp(user.email.getValue());
-      return {kind: 'mfa-required', user, otpExpiresInMinutes: this.otpExpireTime};
+      await this.otp.send(user.email.getValue());
+      return {kind: 'mfa-required', user, otpExpiresInMinutes: this.otp.expiresInMinutes};
     }
 
     const tokens = await this.sessionTokens.startSession(user);
     return {kind: 'session', user, tokens};
-  }
-
-  private async sendMfaOtp(email: string): Promise<void> {
-    const otp = this.otpGenerator.generate(6);
-    await this.otpService.storeOtp(email, otp, this.otpExpireTime);
-    await this.emailService.sendOtpEmail(email, otp, this.otpExpireTime);
   }
 }

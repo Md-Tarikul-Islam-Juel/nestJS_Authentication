@@ -4,8 +4,8 @@ import {UserNotFoundError} from '../../domain/errors/user-not-found.error';
 import {UserNotVerifiedError} from '../../domain/errors/user-not-verified.error';
 import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
 import {RefreshTokenCommand} from '../commands/refresh-token.command';
-import {USER_REPOSITORY_PORT} from '../di-tokens';
-import {SessionTokenService} from '../services/session-token.service';
+import {SESSION_TOKENS_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
+import type {SessionTokensPort} from '../../domain/ports/session-tokens.port';
 import type {Tokens} from '../../domain/ports/jwt-service.port';
 
 /**
@@ -15,7 +15,7 @@ import type {Tokens} from '../../domain/ports/jwt-service.port';
 export class RefreshTokenUseCase {
   constructor(
     @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
-    private readonly sessionTokens: SessionTokenService
+    @Inject(SESSION_TOKENS_PORT) private readonly sessionTokens: SessionTokensPort
   ) {}
 
   async execute(command: RefreshTokenCommand): Promise<Tokens> {

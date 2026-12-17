@@ -122,23 +122,26 @@ abstract class PrismaUserRepositoryBase implements UserRepositoryPort {
     return UserPrismaMapper.toDomain(prismaUser);
   }
 
-  async updateLastActivityAt(id: bigint, lastActivityAt: Date): Promise<User> {
-    const prismaUser = await this.db.user.update({
-      where: {id},
-      data: {lastActivityAt}
-    });
-    return UserPrismaMapper.toDomain(prismaUser);
+  async updateLastActivityAt(id: bigint, lastActivityAt: Date): Promise<void> {
+    await this.db.user.updateMany({where: {id, deletedAt: null}, data: {lastActivityAt}});
   }
 
-  async updateOtpAttempts(id: bigint, failedOtpAttempts: number, accountLockedUntil: Date | null): Promise<User> {
-    const prismaUser = await this.db.user.update({
-      where: {id},
-      data: {
-        failedOtpAttempts,
-        accountLockedUntil
-      }
+  async registerFailedOtpAttempt(id: bigint, maxAttempts: number, lockUntil: Date): Promise<{attempts: number; locked: boolean}> {
+    // Atomic increment: concurrent wrong guesses each get a distinct count, so the limit can't be bypassed
+    const {failedOtpAttempts} = await this.db.user.update({
+      where: {id, deletedAt: null},
+      data: {failedOtpAttempts: {increment: 1}},
+      select: {failedOtpAttempts: true}
     });
-    return UserPrismaMapper.toDomain(prismaUser);
+    if (failedOtpAttempts < maxAttempts) {
+      return {attempts: failedOtpAttempts, locked: false};
+    }
+    await this.db.user.update({where: {id}, data: {accountLockedUntil: lockUntil, failedOtpAttempts: 0}});
+    return {attempts: failedOtpAttempts, locked: true};
+  }
+
+  async resetOtpAttempts(id: bigint): Promise<void> {
+    await this.db.user.updateMany({where: {id, deletedAt: null}, data: {failedOtpAttempts: 0, accountLockedUntil: null}});
   }
 
   async getLogoutPin(id: bigint): Promise<string | null> {

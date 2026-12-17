@@ -2,6 +2,7 @@ export * from './change-password.command';
 export * from './forget-password.command';
 export * from './logout-all-devices.command';
 export * from './oauth-sign-in.command';
+export * from './record-user-activity.command';
 export * from './refresh-token.command';
 export * from './register-user.command';
 export * from './reset-password.command';

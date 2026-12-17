@@ -49,8 +49,15 @@ export interface UserRepositoryPort {
   /** Store a new password hash and clear the forget-password flag. Active (non-deleted) users only. */
   updatePassword(id: bigint, hashedPassword: string): Promise<User>;
   updateLogoutPin(id: bigint, logoutPin: string): Promise<User>;
-  updateLastActivityAt(id: bigint, lastActivityAt: Date): Promise<User>;
-  updateOtpAttempts(id: bigint, failedOtpAttempts: number, accountLockedUntil: Date | null): Promise<User>;
+  /** Set last activity for an active (non-deleted) user; no-op if the user is gone. */
+  updateLastActivityAt(id: bigint, lastActivityAt: Date): Promise<void>;
+  /**
+   * Atomically count one failed OTP attempt. When the count reaches `maxAttempts`,
+   * the account is locked until `lockUntil`. Returns the new count and whether it locked.
+   */
+  registerFailedOtpAttempt(id: bigint, maxAttempts: number, lockUntil: Date): Promise<{attempts: number; locked: boolean}>;
+  /** Clear failed attempts and any lock after a successful OTP. */
+  resetOtpAttempts(id: bigint): Promise<void>;
   getLogoutPin(id: bigint): Promise<string | null>;
 
   /**

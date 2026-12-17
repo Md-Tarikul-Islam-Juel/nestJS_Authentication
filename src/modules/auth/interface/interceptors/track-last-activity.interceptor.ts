@@ -1,89 +1,30 @@
-import {CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor} from '@nestjs/common';
-import {Observable} from 'rxjs';
-import {isValidSnowflakeId} from '@common/utils/snowflake.util';
+import {type CallHandler, type ExecutionContext, Injectable, type NestInterceptor} from '@nestjs/common';
 import type {Request} from 'express';
-import {LOGGER_PORT} from '../../application/di-tokens';
-import {LastActivityTrackService} from '../../application/services/last-activity-track.service';
-import {LoggerPort} from '@common/observability/logger/logger.port';
+import type {Observable} from 'rxjs';
+import {isValidSnowflakeId} from '@common/utils/snowflake.util';
+import {RecordUserActivityCommand} from '../../application/commands/record-user-activity.command';
+import {AuthService} from '../../application/services/auth.service';
 
 /**
- * Track Last Activity Interceptor
- * Intercepts HTTP/GraphQL requests and tracks user activity asynchronously
+ * Records "last seen" for authenticated requests. Fire-and-forget: never delays or fails the request
+ * (the activity adapter is best-effort and a no-op when tracking is disabled).
  */
 @Injectable()
 export class TrackLastActivityInterceptor implements NestInterceptor {
-  constructor(
-    private readonly lastActivityService: LastActivityTrackService,
-    @Inject(LOGGER_PORT)
-    private readonly logger: LoggerPort
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
-  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
-    if (!this.lastActivityService.isEnabled) {
-      return next.handle();
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const userId = this.userIdOf(context.switchToHttp().getRequest<Request>());
+    if (userId !== null) {
+      void this.authService.recordActivity(RecordUserActivityCommand.fromInput({userId}));
     }
-
-    const userId = this.extractUserId(context);
-
-    // Don't block on activity tracking - fire and forget
-    if (userId) {
-      this.trackActivityAsync(userId);
-    }
-
     return next.handle();
   }
 
-  /**
-   * Extract user ID from HTTP context
-   */
-  private extractUserId(context: ExecutionContext): bigint | null {
-    const contextType = context.getType();
-
-    try {
-      if (contextType === 'http') {
-        const request = context.switchToHttp().getRequest();
-        return this.getUserIdFromRequest(request);
-      }
-    } catch (error) {
-      // Silently fail - interceptor shouldn't break requests
-      this.logger.warn('Failed to extract user ID from context', 'TrackLastActivityInterceptor', undefined, {
-        contextType,
-        error: error instanceof Error ? error.message : String(error)
-      });
-    }
-
-    return null;
-  }
-
-  /**
-   * Extract user ID from request object
-   */
-  private getUserIdFromRequest(request: Request): bigint | null {
-    const user = request?.user as {id?: unknown} | undefined;
-
-    if (!user) {
-      return null;
-    }
-
-    // Type-safe user ID extraction
-    // Token ids are decimal strings (Snowflake); old tokens may still carry a number
-    const raw = typeof user.id === 'string' || typeof user.id === 'number' ? String(user.id) : null;
-    const userId = raw && isValidSnowflakeId(raw) ? BigInt(raw) : null;
-
-    return userId;
-  }
-
-  /**
-   * Track user activity asynchronously (fire and forget)
-   * Errors are logged but don't affect the request flow
-   */
-  private trackActivityAsync(userId: bigint): void {
-    this.lastActivityService.updateLastActivityToRedis(userId).catch(error => {
-      // Silently fail - activity tracking shouldn't block requests
-      this.logger.error('Failed to update last activity', 'TrackLastActivityInterceptor', error instanceof Error ? error.stack : undefined, {
-        userId,
-        error: error instanceof Error ? error.message : String(error)
-      });
-    });
+  /** Token ids are decimal strings (Snowflake); tokens issued earlier may still carry a number. */
+  private userIdOf(request: Request): bigint | null {
+    const raw = (request.user as {id?: unknown} | undefined)?.id;
+    const id = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : null;
+    return id !== null && isValidSnowflakeId(id) ? BigInt(id) : null;
   }
 }
