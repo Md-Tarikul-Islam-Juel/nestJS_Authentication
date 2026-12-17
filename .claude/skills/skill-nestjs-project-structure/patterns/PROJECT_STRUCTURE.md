@@ -5,32 +5,22 @@ description: Clean Architecture files folders structure.
 
 # Project Files Folders Structure
 
-```
-📁 apps/api/src/
-├─ 📁 config/
-│  ├─ 📄 config.module.ts
-│  ├─ 📄 defaults.ts
-│  ├─ 📁 env/
-│  │  ├─ 📄 env.config.ts
-│  │  ├─ 📄 env.schema.ts
-│  │  └─ 📄 env.ts
-│  ├─ 📄 queue.config.ts
-│  ├─ 📄 storage.config.ts
-│  └─ 📄 tokens.ts
+Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 
+```
+📁 src/
 ├─ 📁 common/
-│  ├─ 📁 auth/
-│  │  └─ 📁 strategies/
-│  │     ├─ 📄 access-token.strategy.ts
-│  │     └─ 📄 refresh-token.strategy.ts
 │  ├─ 📁 data-protection/
 │  │  └─ 📄 pii-masker.service.ts
 │  ├─ 📁 decorators/
-│  ├─ 📁 enums/
+│  │  └─ 📄 validate-url.decorator.ts
 │  ├─ 📁 errors/
 │  │  ├─ 📄 domain-error.ts
 │  │  ├─ 📄 error-codes.ts
+│  │  ├─ 📄 invalid-id.error.ts
 │  │  └─ 📄 problem.ts
+│  ├─ 📁 filters/
+│  │  └─ 📄 global-exception.filter.ts
 │  ├─ 📁 guards/
 │  │  ├─ 📄 csrf.guard.ts
 │  │  ├─ 📄 ddos-protection.guard.ts
@@ -38,109 +28,100 @@ description: Clean Architecture files folders structure.
 │  │  ├─ 📄 ip-control.guard.ts
 │  │  └─ 📄 throttler-proxy.guard.ts
 │  ├─ 📁 interceptors/
-│  │  ├─ 📄 bigint-serializer.interceptor.ts
-│  │  └─ 📄 logging.interceptor.ts
+│  │  ├─ 📄 logging.interceptor.ts
+│  │  └─ 📄 version-deprecation.interceptor.ts
 │  ├─ 📁 observability/
 │  │  ├─ 📁 logger/
+│  │  │  ├─ 📄 di-tokens.ts
+│  │  │  ├─ 📄 logger.adapter.ts
 │  │  │  ├─ 📄 logger.module.ts
+│  │  │  ├─ 📄 logger.port.ts
 │  │  │  └─ 📄 logger.service.ts
 │  │  └─ 📄 x-request-id.middleware.ts
-│  ├─ 📁 pagination/
-│  │  ├─ 📁 dto/
-│  │  │  └─ 📄 pagination.dto.ts
-│  │  ├─ 📄 cursor.ts
-│  │  └─ 📄 pagination.ts
 │  ├─ 📁 persistence/
 │  │  └─ 📁 uow/
 │  │     ├─ 📄 di-tokens.ts
 │  │     └─ 📄 uow.port.ts
-│  ├─ 📁 filters/
-│  │  └─ 📄 global-exception.filter.ts
 │  ├─ 📁 pipes/
-│  │  ├─ 📄 global-api-request-sanitizer.pipe.ts
-│  │  └─ 📄 parse-snowflake-id.pipe.ts
+│  │  ├─ 📄 parse-snowflake-id.pipe.ts
+│  │  └─ 📄 validation.pipe.ts
 │  ├─ 📁 security/
+│  │  ├─ 📄 client-ip.util.ts
 │  │  ├─ 📄 cors.ts
-│  │  ├─ 📄 geolocation.ts
+│  │  ├─ 📄 geolocation.service.ts
 │  │  ├─ 📄 helmet.ts
-│  │  ├─ 📄 ip-control.ts
+│  │  ├─ 📄 ip-control.service.ts
 │  │  ├─ 📄 rate-limiter.ts
+│  │  ├─ 📄 redis-throttler.storage.ts
 │  │  ├─ 📄 security.module.ts
-│  │  └─ 📄 ssrf-protection.ts
+│  │  └─ 📄 ssrf-protection.service.ts
 │  ├─ 📁 swagger/
-│  │  └─ 📁 decorators/
-│  │     ├─ 📄 api-doc.decorator.ts
-│  │     └─ 📄 index.ts
+│  │  ├─ 📁 decorators/
+│  │  │  ├─ 📄 api-doc.decorator.ts
+│  │  │  └─ 📄 index.ts
+│  │  └─ 📄 problem-details.dto.ts
 │  ├─ 📁 utils/
-│  │  ├─ 📄 data-sanitization.util.ts
-│  │  ├─ 📄 slug.util.ts
-│  │  └─ 📄 snowflake.util.ts
+│  │  ├─ 📄 duration.ts
+│  │  ├─ 📄 snowflake.util.ts
+│  │  └─ 📄 with-timeout.ts
 │  └─ 📁 version/
-│     └─ 📄 version.constants.ts
-
+│     ├─ 📄 version.constants.ts
+│     └─ 📄 versioning.config.ts
+├─ 📁 config/
+│  ├─ 📁 env/
+│  │  └─ 📄 env.schema.ts
+│  ├─ 📄 auth.config.ts
+│  ├─ 📄 config.module.ts
+│  ├─ 📄 defaults.ts
+│  ├─ 📄 queue.config.ts
+│  └─ 📄 tokens.ts
 ├─ 📁 modules/
-│
 │  ├─ 📁 _shared/
 │  │  └─ 📄 constants.ts
-│
 │  ├─ 📁 auth/
 │  │  ├─ 📁 application/
 │  │  │  ├─ 📁 commands/
-│  │  │  │  ├─ 📄 anomaly-detection.command.ts
 │  │  │  │  ├─ 📄 change-password.command.ts
 │  │  │  │  ├─ 📄 forget-password.command.ts
-│  │  │  │  ├─ 📄 logout-from-all-devices.command.ts
+│  │  │  │  ├─ 📄 index.ts
+│  │  │  │  ├─ 📄 logout-all-devices.command.ts
 │  │  │  │  ├─ 📄 oauth-sign-in.command.ts
-│  │  │  │  ├─ 📄 password.command.ts
+│  │  │  │  ├─ 📄 record-user-activity.command.ts
 │  │  │  │  ├─ 📄 refresh-token.command.ts
 │  │  │  │  ├─ 📄 register-user.command.ts
 │  │  │  │  ├─ 📄 resend-otp.command.ts
+│  │  │  │  ├─ 📄 reset-password.command.ts
 │  │  │  │  ├─ 📄 sign-in.command.ts
-│  │  │  │  ├─ 📄 token-rotation.command.ts
-│  │  │  │  ├─ 📄 update-last-activity.command.ts
-│  │  │  │  ├─ 📄 user.command.ts
 │  │  │  │  └─ 📄 verify-otp.command.ts
 │  │  │  ├─ 📁 mappers/
+│  │  │  │  ├─ 📄 index.ts
 │  │  │  │  └─ 📄 user.mapper.ts
 │  │  │  ├─ 📁 services/
-│  │  │  │  ├─ 📄 anomaly-detection.service.ts
 │  │  │  │  ├─ 📄 auth.service.ts
-│  │  │  │  ├─ 📄 last-activity-track.service.ts
-│  │  │  │  ├─ 📄 logout.service.ts
-│  │  │  │  ├─ 📄 otp.service.ts
-│  │  │  │  ├─ 📄 password.service.ts
-│  │  │  │  ├─ 📄 token-rotation.service.ts
-│  │  │  │  └─ 📄 user.service.ts
+│  │  │  │  └─ 📄 index.ts
+│  │  │  ├─ 📁 types/
+│  │  │  │  ├─ 📄 auth-inputs.type.ts
+│  │  │  │  ├─ 📄 auth-results.type.ts
+│  │  │  │  ├─ 📄 auth-user.type.ts
+│  │  │  │  ├─ 📄 auth-views.type.ts
+│  │  │  │  ├─ 📄 auth.types.ts
+│  │  │  │  └─ 📄 index.ts
 │  │  │  ├─ 📁 use-cases/
-│  │  │  │  ├─ 📄 analyze-login-attempt.usecase.ts
-│  │  │  │  ├─ 📄 batch-update-last-activity.usecase.ts
 │  │  │  │  ├─ 📄 change-password.usecase.ts
-│  │  │  │  ├─ 📄 create-user.usecase.ts
-│  │  │  │  ├─ 📄 delete-otp.usecase.ts
-│  │  │  │  ├─ 📄 find-user-by-email.usecase.ts
-│  │  │  │  ├─ 📄 find-user-by-id.usecase.ts
+│  │  │  │  ├─ 📄 flush-user-activity.usecase.ts
 │  │  │  │  ├─ 📄 forget-password.usecase.ts
-│  │  │  │  ├─ 📄 ip-management.usecase.ts
-│  │  │  │  ├─ 📄 logout-from-all-devices.usecase.ts
+│  │  │  │  ├─ 📄 index.ts
+│  │  │  │  ├─ 📄 logout-all-devices.usecase.ts
 │  │  │  │  ├─ 📄 oauth-sign-in.usecase.ts
-│  │  │  │  ├─ 📄 password-hashing.usecase.ts
+│  │  │  │  ├─ 📄 record-user-activity.usecase.ts
 │  │  │  │  ├─ 📄 refresh-token.usecase.ts
 │  │  │  │  ├─ 📄 register-user.usecase.ts
 │  │  │  │  ├─ 📄 resend-otp.usecase.ts
-│  │  │  │  ├─ 📄 rotate-token.usecase.ts
+│  │  │  │  ├─ 📄 reset-password.usecase.ts
 │  │  │  │  ├─ 📄 sign-in.usecase.ts
-│  │  │  │  ├─ 📄 store-otp.usecase.ts
-│  │  │  │  ├─ 📄 token-config.factory.ts
-│  │  │  │  ├─ 📄 update-last-activity-in-db.usecase.ts
-│  │  │  │  ├─ 📄 update-last-activity-to-redis.usecase.ts
-│  │  │  │  ├─ 📄 update-user.usecase.ts
-│  │  │  │  ├─ 📄 update-verification.usecase.ts
-│  │  │  │  ├─ 📄 user-auth.usecase.ts
-│  │  │  │  ├─ 📄 validate-password.usecase.ts
-│  │  │  │  ├─ 📄 verify-otp-core.usecase.ts
-│  │  │  │  ├─ 📄 verify-otp-only.usecase.ts
 │  │  │  │  └─ 📄 verify-otp.usecase.ts
-│  │  │  └─ 📄 di-tokens.ts
+│  │  │  ├─ 📄 di-tokens.ts
+│  │  │  └─ 📄 index.ts
 │  │  ├─ 📁 domain/
 │  │  │  ├─ 📁 entities/
 │  │  │  │  └─ 📄 user.entity.ts
@@ -153,46 +134,58 @@ description: Clean Architecture files folders structure.
 │  │  │  │  ├─ 📄 email-service-error.error.ts
 │  │  │  │  ├─ 📄 invalid-credentials.error.ts
 │  │  │  │  ├─ 📄 invalid-otp.error.ts
+│  │  │  │  ├─ 📄 invalid-token.error.ts
+│  │  │  │  ├─ 📄 user-already-verified.error.ts
 │  │  │  │  ├─ 📄 user-not-found.error.ts
 │  │  │  │  └─ 📄 user-not-verified.error.ts
 │  │  │  ├─ 📁 ports/
-│  │  │  │  ├─ 📄 cache.port.ts
 │  │  │  │  ├─ 📄 dev-otp-viewer.port.ts
 │  │  │  │  ├─ 📄 email.service.port.ts
+│  │  │  │  ├─ 📄 jti-allowlist.port.ts
+│  │  │  │  ├─ 📄 jti-generator.port.ts
 │  │  │  │  ├─ 📄 jwt-service.port.ts
-│  │  │  │  ├─ 📄 logger.port.ts
+│  │  │  │  ├─ 📄 otp-cache.port.ts
 │  │  │  │  ├─ 📄 otp-generator.port.ts
+│  │  │  │  ├─ 📄 otp.port.ts
 │  │  │  │  ├─ 📄 password-hasher.port.ts
+│  │  │  │  ├─ 📄 session-tokens.port.ts
+│  │  │  │  ├─ 📄 user-activity.port.ts
+│  │  │  │  ├─ 📄 user-session-index.port.ts
 │  │  │  │  └─ 📄 user.repository.port.ts
-│  │  │  ├─ 📁 types/
-│  │  │  │  └─ 📄 index.ts
+│  │  │  ├─ 📁 services/
+│  │  │  │  ├─ 📄 index.ts
+│  │  │  │  └─ 📄 password.policy.ts
 │  │  │  └─ 📁 value-objects/
 │  │  │     ├─ 📄 email.vo.ts
 │  │  │     └─ 📄 password.vo.ts
 │  │  ├─ 📁 infrastructure/
 │  │  │  ├─ 📁 cache/
-│  │  │  │  ├─ 📄 activity-cache.adapter.ts
 │  │  │  │  ├─ 📄 dev-otp-viewer.adapter.ts
 │  │  │  │  ├─ 📄 otp-cache.adapter.ts
-│  │  │  │  └─ 📄 redis-cache.adapter.ts
+│  │  │  │  └─ 📄 user-activity.adapter.ts
 │  │  │  ├─ 📁 email/
 │  │  │  │  ├─ 📄 email.service.adapter.ts
 │  │  │  │  ├─ 📄 otp-email-dev.adapter.ts
 │  │  │  │  └─ 📄 otp-email-production.adapter.ts
 │  │  │  ├─ 📁 jwt/
-│  │  │  │  └─ 📄 jwt.adapter.ts
+│  │  │  │  ├─ 📄 jwt.adapter.ts
+│  │  │  │  └─ 📄 token-config.factory.ts
 │  │  │  ├─ 📁 oauth/
 │  │  │  │  ├─ 📄 facebook.adapter.ts
 │  │  │  │  └─ 📄 google.adapter.ts
-│  │  │  ├─ 📁 observability/
-│  │  │  │  └─ 📄 logger.adapter.ts
 │  │  │  ├─ 📁 otp/
-│  │  │  │  └─ 📄 otp-generator.adapter.ts
+│  │  │  │  ├─ 📄 otp-generator.adapter.ts
+│  │  │  │  └─ 📄 otp.adapter.ts
 │  │  │  ├─ 📁 password/
 │  │  │  │  └─ 📄 password-hasher.adapter.ts
 │  │  │  ├─ 📁 prisma/
 │  │  │  │  ├─ 📄 user.prisma.mapper.ts
 │  │  │  │  └─ 📄 user.repository.adapter.ts
+│  │  │  ├─ 📁 session/
+│  │  │  │  ├─ 📄 jti-allowlist.adapter.ts
+│  │  │  │  ├─ 📄 jti-generator.adapter.ts
+│  │  │  │  ├─ 📄 session-tokens.adapter.ts
+│  │  │  │  └─ 📄 user-session-index.adapter.ts
 │  │  │  └─ 📁 uow/
 │  │  │     └─ 📄 prisma.uow.adapter.ts
 │  │  ├─ 📁 interface/
@@ -200,18 +193,33 @@ description: Clean Architecture files folders structure.
 │  │  │  │  ├─ 📄 auth.controller.ts
 │  │  │  │  ├─ 📄 csrf.controller.ts
 │  │  │  │  └─ 📄 index.ts
+│  │  │  ├─ 📁 decorators/
+│  │  │  │  ├─ 📄 current-user.decorator.ts
+│  │  │  │  └─ 📄 index.ts
 │  │  │  ├─ 📁 dto/
 │  │  │  │  ├─ 📁 request/
-│  │  │  │  │  ├─ 📄 auth-request.dto.ts
-│  │  │  │  │  └─ 📄 index.ts
+│  │  │  │  │  ├─ 📄 change-password.request.dto.ts
+│  │  │  │  │  ├─ 📄 forget-password.request.dto.ts
+│  │  │  │  │  ├─ 📄 index.ts
+│  │  │  │  │  ├─ 📄 resend-otp.request.dto.ts
+│  │  │  │  │  ├─ 📄 reset-password.request.dto.ts
+│  │  │  │  │  ├─ 📄 sign-in.request.dto.ts
+│  │  │  │  │  ├─ 📄 sign-up.request.dto.ts
+│  │  │  │  │  └─ 📄 verify-otp.request.dto.ts
 │  │  │  │  ├─ 📁 response/
 │  │  │  │  │  ├─ 📄 auth-response.dto.ts
 │  │  │  │  │  └─ 📄 index.ts
 │  │  │  │  ├─ 📄 auth-base.dto.ts
 │  │  │  │  └─ 📄 index.ts
+│  │  │  ├─ 📁 guards/
+│  │  │  │  ├─ 📄 access-token.guard.ts
+│  │  │  │  ├─ 📄 index.ts
+│  │  │  │  └─ 📄 refresh-token.guard.ts
 │  │  │  ├─ 📁 interceptors/
 │  │  │  │  ├─ 📄 index.ts
 │  │  │  │  └─ 📄 track-last-activity.interceptor.ts
+│  │  │  ├─ 📁 jobs/
+│  │  │  │  └─ 📄 user-activity-flush.job.ts
 │  │  │  ├─ 📁 swagger/
 │  │  │  │  ├─ 📄 auth.swagger.ts
 │  │  │  │  ├─ 📄 csrf.swagger.ts
@@ -220,12 +228,42 @@ description: Clean Architecture files folders structure.
 │  │  │     ├─ 📄 index.ts
 │  │  │     ├─ 📄 password.decorator.ts
 │  │  │     └─ 📄 password.validator.ts
-│  │  └─ 📄 auth.module.ts
-│ 
-├─ 📁 health/
-└─ 📁 platform/
-   ├─ 📁 prisma/
-   ├─ 📁 jwt/
-   ├─ 📁 redis/
-   ├─ 📁 queue/
-   └─ 📁 storage/
+│  │  ├─ 📄 auth.module.ts
+│  │  └─ 📄 index.ts
+│  ├─ 📁 dev/
+│  │  ├─ 📁 templates/
+│  │  ├─ 📄 dev-otp-viewer.controller.ts
+│  │  └─ 📄 dev.module.ts
+│  └─ 📁 health/
+│     ├─ 📁 application/
+│     │  └─ 📄 database-health.port.ts
+│     ├─ 📁 infrastructure/
+│     │  └─ 📄 prisma-database-health.adapter.ts
+│     ├─ 📁 interface/
+│     │  └─ 📄 health.controller.ts
+│     └─ 📄 health.module.ts
+├─ 📁 platform/
+│  ├─ 📁 jwt/
+│  │  ├─ 📄 jti.provider.ts
+│  │  ├─ 📄 jwt.module.ts
+│  │  └─ 📄 jwt.service.ts
+│  ├─ 📁 prisma/
+│  │  ├─ 📄 prisma.module.ts
+│  │  └─ 📄 prisma.service.ts
+│  ├─ 📁 queue/
+│  │  ├─ 📁 config/
+│  │  │  └─ 📄 email-queue.config.ts
+│  │  ├─ 📁 processors/
+│  │  │  └─ 📄 email-queue.processor.ts
+│  │  ├─ 📁 services/
+│  │  │  └─ 📄 email-queue.service.ts
+│  │  ├─ 📁 types/
+│  │  │  └─ 📄 email-queue.types.ts
+│  │  └─ 📄 email-queue.module.ts
+│  └─ 📁 redis/
+│     ├─ 📄 redis.module.ts
+│     └─ 📄 redis.service.ts
+├─ 📄 app-http.module.ts
+├─ 📄 app.module.ts
+└─ 📄 main.ts
+```

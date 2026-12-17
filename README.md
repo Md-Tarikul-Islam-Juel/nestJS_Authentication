@@ -143,30 +143,31 @@ src/
 │  │  │  ├─ errors/*.error.ts                    # extend DomainError
 │  │  │  ├─ services/password.policy.ts          # Pure rules, rules passed in
 │  │  │  └─ ports/*.port.ts                      # user.repository (+TransactionHandle), email.service,
-│  │  │                                          # otp-cache, activity-cache, otp-generator, password-hasher,
-│  │  │                                          # jwt-service, jti-allowlist, jti-generator,
-│  │  │                                          # user-session-index, dev-otp-viewer
+│  │  │                                          # otp, otp-cache, otp-generator, password-hasher,
+│  │  │                                          # session-tokens, user-activity, jwt-service,
+│  │  │                                          # jti-allowlist, jti-generator, user-session-index,
+│  │  │                                          # dev-otp-viewer
 │  │  │
 │  │  ├─ application/                            # Orchestration — depends only on ports
 │  │  │  ├─ di-tokens.ts                         # Symbol token per port (re-exports LOGGER_PORT)
 │  │  │  ├─ commands/*.command.ts                # built via fromInput()
-│  │  │  ├─ use-cases/*.use-case.ts              # one per business action; inject ports directly
-│  │  │  ├─ services/                             # auth (facade), session-token, otp,
-│  │  │  │                                       # last-activity-track (shared helpers only)
+│  │  │  ├─ use-cases/*.usecase.ts               # one per business action; inject ports directly;
+│  │  │  │                                       # shared logic goes through ports, never use case → use case
+│  │  │  ├─ services/auth.service.ts             # thin facade: one method per use case
 │  │  │  ├─ mappers/user.mapper.ts
-│  │  │  └─ types/                               # auth-inputs, auth-results, auth.types,
+│  │  │  └─ types/                               # auth-inputs, auth-results, auth-views, auth.types,
 │  │  │                                          # auth-user.type.ts (PUBLIC)
 │  │  │
 │  │  ├─ infrastructure/                         # Adapters — every file is *.adapter.ts
 │  │  │  ├─ prisma/                              # user.repository.adapter.ts, user.prisma.mapper.ts
 │  │  │  ├─ uow/prisma.uow.adapter.ts
-│  │  │  ├─ cache/                               # otp-cache, activity-cache, dev-otp-viewer (Redis)
-│  │  │  ├─ session/                             # jti-allowlist, jti-generator,
+│  │  │  ├─ cache/                               # otp-cache, user-activity, dev-otp-viewer (Redis)
+│  │  │  ├─ session/                             # session-tokens, jti-allowlist, jti-generator,
 │  │  │  │                                       # user-session-index (Redis logic lives HERE)
 │  │  │  ├─ email/                               # email.service, otp-email-dev, otp-email-production
-│  │  │  ├─ jwt/jwt.adapter.ts
+│  │  │  ├─ jwt/                                 # jwt.adapter.ts, token-config.factory.ts
 │  │  │  ├─ oauth/                               # google.adapter.ts, facebook.adapter.ts (Passport)
-│  │  │  ├─ otp/otp-generator.adapter.ts
+│  │  │  ├─ otp/                                 # otp.adapter.ts, otp-generator.adapter.ts
 │  │  │  └─ password/password-hasher.adapter.ts
 │  │  │
 │  │  └─ interface/                              # Presentation — HTTP only
@@ -179,6 +180,7 @@ src/
 │  │     │  └─ response/auth-response.dto.ts
 │  │     ├─ swagger/                             # auth.swagger.ts, csrf.swagger.ts (ApiDoc options)
 │  │     ├─ interceptors/track-last-activity.interceptor.ts
+│  │     ├─ jobs/user-activity-flush.job.ts      # scheduler trigger only → AuthService.flushUserActivity()
 │  │     └─ validators/                          # password.validator.ts → domain PasswordPolicy
 │  │
 │  ├─ health/                                    # /health, /health/ready, /health/live
@@ -728,14 +730,7 @@ route is protected by the **JWT Access token**.
 }
 ```
 
-**Response (Success):**
-
-```json
-{
-  "success": true,
-  "message": "Your password.service.ts has been updated"
-}
-```
+**Response (Success):** `204 No Content` (empty body).
 
 **Notes:**
 
