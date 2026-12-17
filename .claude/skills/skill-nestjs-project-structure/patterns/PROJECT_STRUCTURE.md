@@ -19,6 +19,12 @@ Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 │  │  ├─ 📄 error-codes.ts
 │  │  ├─ 📄 invalid-id.error.ts
 │  │  └─ 📄 problem.ts
+│  ├─ 📁 events/
+│  │  ├─ 📄 di-tokens.ts
+│  │  ├─ 📄 domain-event-bus.ts
+│  │  ├─ 📄 domain-event.ts
+│  │  ├─ 📄 index.ts
+│  │  └─ 📄 outbox.port.ts
 │  ├─ 📁 filters/
 │  │  └─ 📄 global-exception.filter.ts
 │  ├─ 📁 guards/
@@ -60,6 +66,12 @@ Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 │  │  │  ├─ 📄 api-doc.decorator.ts
 │  │  │  └─ 📄 index.ts
 │  │  └─ 📄 problem-details.dto.ts
+│  ├─ 📁 time/
+│  │  ├─ 📄 clock.module.ts
+│  │  ├─ 📄 clock.port.ts
+│  │  ├─ 📄 di-tokens.ts
+│  │  ├─ 📄 index.ts
+│  │  └─ 📄 system-clock.adapter.ts
 │  ├─ 📁 utils/
 │  │  ├─ 📄 duration.ts
 │  │  ├─ 📄 snowflake.util.ts
@@ -93,6 +105,8 @@ Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 │  │  │  │  ├─ 📄 reset-password.command.ts
 │  │  │  │  ├─ 📄 sign-in.command.ts
 │  │  │  │  └─ 📄 verify-otp.command.ts
+│  │  │  ├─ 📁 event-handlers/
+│  │  │  │  └─ 📄 auth-audit.handler.ts
 │  │  │  ├─ 📁 mappers/
 │  │  │  │  ├─ 📄 index.ts
 │  │  │  │  └─ 📄 user.mapper.ts
@@ -138,6 +152,9 @@ Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 │  │  │  │  ├─ 📄 user-already-verified.error.ts
 │  │  │  │  ├─ 📄 user-not-found.error.ts
 │  │  │  │  └─ 📄 user-not-verified.error.ts
+│  │  │  ├─ 📁 events/
+│  │  │  │  ├─ 📄 auth.events.ts
+│  │  │  │  └─ 📄 index.ts
 │  │  │  ├─ 📁 ports/
 │  │  │  │  ├─ 📄 dev-otp-viewer.port.ts
 │  │  │  │  ├─ 📄 email.service.port.ts
@@ -154,17 +171,21 @@ Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 │  │  │  │  └─ 📄 user.repository.port.ts
 │  │  │  ├─ 📁 services/
 │  │  │  │  ├─ 📄 index.ts
+│  │  │  │  ├─ 📄 otp-lockout.policy.ts
 │  │  │  │  └─ 📄 password.policy.ts
 │  │  │  └─ 📁 value-objects/
 │  │  │     ├─ 📄 email.vo.ts
-│  │  │     └─ 📄 password.vo.ts
+│  │  │     ├─ 📄 otp-code.vo.ts
+│  │  │     ├─ 📄 password.vo.ts
+│  │  │     └─ 📄 session-ids.ts
 │  │  ├─ 📁 infrastructure/
 │  │  │  ├─ 📁 cache/
 │  │  │  │  ├─ 📄 dev-otp-viewer.adapter.ts
+│  │  │  │  ├─ 📄 noop-user-activity.adapter.ts
 │  │  │  │  ├─ 📄 otp-cache.adapter.ts
+│  │  │  │  ├─ 📄 resilient-otp-cache.decorator.ts
 │  │  │  │  └─ 📄 user-activity.adapter.ts
 │  │  │  ├─ 📁 email/
-│  │  │  │  ├─ 📄 email.service.adapter.ts
 │  │  │  │  ├─ 📄 otp-email-dev.adapter.ts
 │  │  │  │  └─ 📄 otp-email-production.adapter.ts
 │  │  │  ├─ 📁 jwt/
@@ -172,7 +193,9 @@ Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 │  │  │  │  └─ 📄 token-config.factory.ts
 │  │  │  ├─ 📁 oauth/
 │  │  │  │  ├─ 📄 facebook.adapter.ts
-│  │  │  │  └─ 📄 google.adapter.ts
+│  │  │  │  ├─ 📄 google.adapter.ts
+│  │  │  │  ├─ 📄 oauth-config.util.ts
+│  │  │  │  └─ 📄 oauth-profile.mapper.ts
 │  │  │  ├─ 📁 otp/
 │  │  │  │  ├─ 📄 otp-generator.adapter.ts
 │  │  │  │  └─ 📄 otp.adapter.ts
@@ -247,6 +270,10 @@ Snapshot of the real `src/` tree (`.ts` files only), last synced 2026-12-17.
 │  │  ├─ 📄 jti.provider.ts
 │  │  ├─ 📄 jwt.module.ts
 │  │  └─ 📄 jwt.service.ts
+│  ├─ 📁 outbox/
+│  │  ├─ 📄 outbox-relay.service.ts
+│  │  ├─ 📄 outbox.module.ts
+│  │  └─ 📄 prisma-outbox.adapter.ts
 │  ├─ 📁 prisma/
 │  │  ├─ 📄 prisma.module.ts
 │  │  └─ 📄 prisma.service.ts

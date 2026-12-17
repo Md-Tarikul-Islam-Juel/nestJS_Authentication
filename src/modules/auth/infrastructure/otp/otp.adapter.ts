@@ -1,63 +1,65 @@
 import {timingSafeEqual} from 'crypto';
 import {Inject, Injectable} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
+import {OUTBOX_PORT} from '@common/events/di-tokens';
+import type {OutboxPort} from '@common/events/outbox.port';
 import {LOGGER_PORT} from '@common/observability/logger/di-tokens';
 import type {LoggerPort} from '@common/observability/logger/logger.port';
-import {DEFAULT_IO_TIMEOUT_MS, withTimeout} from '@common/utils/with-timeout';
+import {UNIT_OF_WORK_PORT} from '@common/persistence/uow/di-tokens';
+import type {UnitOfWorkPort} from '@common/persistence/uow/uow.port';
+import type {ClockPort} from '@common/time/clock.port';
+import {CLOCK_PORT} from '@common/time/di-tokens';
+import authConfig, {type AuthConfig} from '@config/auth.config';
 import {AUTH_MESSAGES} from '@modules/_shared/constants';
+import {EMAIL_SERVICE_PORT, OTP_CACHE_PORT, OTP_GENERATOR_PORT, OTP_LOCKOUT_POLICY, USER_REPOSITORY_PORT} from '../../application/di-tokens';
 import type {User} from '../../domain/entities/user.entity';
 import {AccountLockedError} from '../../domain/errors/account-locked.error';
-import {CacheError} from '../../domain/errors/cache-error.error';
 import {EmailServiceError} from '../../domain/errors/email-service-error.error';
 import {InvalidOtpError} from '../../domain/errors/invalid-otp.error';
+import {AuthEvents} from '../../domain/events/auth.events';
 import type {EmailServicePort} from '../../domain/ports/email.service.port';
 import type {OtpPort} from '../../domain/ports/otp.port';
 import type {OtpCachePort} from '../../domain/ports/otp-cache.port';
 import type {OtpGeneratorPort} from '../../domain/ports/otp-generator.port';
 import type {UserRepositoryPort} from '../../domain/ports/user.repository.port';
-import {EMAIL_SERVICE_PORT, OTP_CACHE_PORT, OTP_GENERATOR_PORT, USER_REPOSITORY_PORT} from '../../application/di-tokens';
-
-const OTP_LENGTH = 6;
+import type {OtpLockoutPolicy} from '../../domain/services/otp-lockout.policy';
+import {OtpCode} from '../../domain/value-objects/otp-code.vo';
 
 /**
- * OtpPort over the OTP generator, the Redis OTP store, the mailer and the user repository.
+ * OtpPort over the OTP generator, the OTP cache, the mailer and the user repository.
  *  - `send`: generate → store (TTL) → email.
- *  - `consume`: lock check → constant-time compare → atomic single-use delete; failures count toward a lockout.
+ *  - `consume`: lock check → constant-time compare → atomic single-use delete;
+ *    wrong guesses count toward a lockout defined by OtpLockoutPolicy.
  */
 @Injectable()
 export class OtpAdapter implements OtpPort {
   readonly expiresInMinutes: number;
-  private readonly maxFailedAttempts: number;
-  private readonly lockoutMinutes: number;
 
   constructor(
-    configService: ConfigService,
+    @Inject(authConfig.KEY) config: AuthConfig,
+    @Inject(OTP_LOCKOUT_POLICY) private readonly lockoutPolicy: OtpLockoutPolicy,
     @Inject(OTP_CACHE_PORT) private readonly otpCache: OtpCachePort,
     @Inject(OTP_GENERATOR_PORT) private readonly otpGenerator: OtpGeneratorPort,
     @Inject(EMAIL_SERVICE_PORT) private readonly emailService: EmailServicePort,
     @Inject(USER_REPOSITORY_PORT) private readonly userRepository: UserRepositoryPort,
+    @Inject(UNIT_OF_WORK_PORT) private readonly uow: UnitOfWorkPort,
+    @Inject(OUTBOX_PORT) private readonly outbox: OutboxPort,
+    @Inject(CLOCK_PORT) private readonly clock: ClockPort,
     @Inject(LOGGER_PORT) private readonly logger: LoggerPort
   ) {
-    this.expiresInMinutes = configService.getOrThrow<number>('authConfig.otp.otpExpireTime');
-    this.maxFailedAttempts = configService.getOrThrow<number>('authConfig.otp.otpMaxFailedAttempts');
-    this.lockoutMinutes = configService.getOrThrow<number>('authConfig.otp.otpLockoutTime');
+    this.expiresInMinutes = config.otp.otpExpireTime;
   }
 
   /** Generate, store and email a new OTP. Throws CacheError (503) or EmailServiceError (503). */
   async send(email: string): Promise<void> {
-    const otp = this.otpGenerator.generate(OTP_LENGTH);
+    const otp = this.otpGenerator.generate(OtpCode.LENGTH);
 
-    try {
-      await withTimeout(this.otpCache.store(email, otp, this.expiresInMinutes * 60), DEFAULT_IO_TIMEOUT_MS, 'OTP store timeout');
-    } catch (error) {
-      this.logger.error('Failed to store OTP', 'OtpAdapter.send', undefined, {error: this.messageOf(error)});
-      throw new CacheError('Failed to store OTP. Please try again.');
-    }
+    // The OTP cache is wrapped by ResilientOtpCache: failures already surface as CacheError
+    await this.otpCache.store(email, otp, this.expiresInMinutes * 60);
 
     try {
       await this.emailService.sendOtpEmail(email, otp, this.expiresInMinutes);
     } catch (error) {
-      this.logger.error('Failed to send OTP email', 'OtpAdapter.send', undefined, {error: this.messageOf(error)});
+      this.logger.error('Failed to send OTP email', 'OtpAdapter.send', undefined, {error: error instanceof Error ? error.message : String(error)});
       throw new EmailServiceError(AUTH_MESSAGES.FAILED_TO_SEND_OTP_EMAIL);
     }
   }
@@ -66,33 +68,40 @@ export class OtpAdapter implements OtpPort {
    * Verify and consume the user's OTP (single use).
    * Throws AccountLockedError (403) while locked, InvalidOtpError (401) when wrong, expired or already used.
    */
-  async consume(user: User, otp: string): Promise<void> {
-    if (user.isLocked() && user.accountLockedUntil) {
-      throw new AccountLockedError(Math.ceil((user.accountLockedUntil.getTime() - Date.now()) / 60_000));
-    }
+  async consume(user: User, otp: OtpCode): Promise<void> {
+    const now = this.clock.now();
+    user.assertNotLocked(now);
 
     const email = user.email.getValue();
     const stored = await this.otpCache.get(email);
 
-    if (!stored || !this.equalsConstantTime(stored, otp)) {
-      await this.registerFailure(user);
+    if (!stored || !this.equalsConstantTime(stored, otp.getValue())) {
+      await this.registerFailure(user, now);
       throw new InvalidOtpError();
     }
 
     // Compare-and-delete: if a parallel request already consumed it, this one fails
-    if (!(await this.otpCache.consumeIfMatches(email, otp))) {
+    if (!(await this.otpCache.consumeIfMatches(email, otp.getValue()))) {
       throw new InvalidOtpError();
     }
 
     await this.userRepository.resetOtpAttempts(user.id);
   }
 
-  private async registerFailure(user: User): Promise<void> {
-    const lockUntil = new Date(Date.now() + this.lockoutMinutes * 60_000);
-    const {locked} = await this.userRepository.registerFailedOtpAttempt(user.id, this.maxFailedAttempts, lockUntil);
+  /** Count the wrong guess atomically; on lock, record AccountLocked in the same transaction. */
+  private async registerFailure(user: User, now: Date): Promise<void> {
+    const lockUntil = this.lockoutPolicy.lockUntil(now);
+    const {locked} = await this.uow.withTransaction(async tx => {
+      const result = await this.userRepository.withTx(tx).registerFailedOtpAttempt(user.id, this.lockoutPolicy.maxFailedAttempts, lockUntil);
+      if (result.locked) {
+        await this.outbox.add([AuthEvents.accountLocked(user.id, lockUntil, now)], tx);
+      }
+      return result;
+    });
+
     if (locked) {
       this.logger.warn('Account locked after too many failed OTP attempts', 'OtpAdapter.consume', undefined, {userId: user.id});
-      throw new AccountLockedError(this.lockoutMinutes);
+      throw new AccountLockedError(this.lockoutPolicy.lockoutMinutes);
     }
   }
 
@@ -100,9 +109,5 @@ export class OtpAdapter implements OtpPort {
     const left = Buffer.from(a);
     const right = Buffer.from(b);
     return left.length === right.length && timingSafeEqual(left, right);
-  }
-
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
   }
 }

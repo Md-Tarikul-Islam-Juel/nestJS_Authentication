@@ -10,6 +10,7 @@ import type {OtpPort} from '../../domain/ports/otp.port';
 import type {SessionTokensPort} from '../../domain/ports/session-tokens.port';
 import type {UserActivityPort} from '../../domain/ports/user-activity.port';
 import type {SignInResult} from '../types/auth-results.type';
+import {Email} from '../../domain/value-objects/email.vo';
 
 /**
  * Email + password sign-in.
@@ -27,7 +28,7 @@ export class SignInUseCase {
   ) {}
 
   async execute(command: SignInCommand): Promise<SignInResult> {
-    const user = await this.userRepository.findByEmailString(command.email);
+    const user = await this.userRepository.findByEmail(Email.create(command.email));
     if (!user) {
       // Same error as a wrong password, so sign-in doesn't reveal which emails have accounts
       throw new InvalidCredentialsError();

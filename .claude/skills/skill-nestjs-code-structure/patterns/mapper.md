@@ -92,16 +92,16 @@ export class UserMapper {
 // infrastructure/prisma/user.prisma.mapper.ts — the only place with Prisma model types
 export class UserPrismaMapper {
   static toDomain(row: PrismaUser): User {
-    return new User(
-      row.id,
-      Email.create(row.email),
-      Password.create(row.password),
-      row.firstName,
-      row.lastName,
-      row.verified,
-      row.createdAt,
-      row.updatedAt,
-    );
+    return new User({
+      id: row.id,
+      email: Email.create(row.email),
+      password: Password.create(row.password),
+      firstName: row.firstName,
+      lastName: row.lastName,
+      verified: row.verified,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    });
   }
 
   static toPersistence(user: User): Prisma.UserUncheckedCreateInput {

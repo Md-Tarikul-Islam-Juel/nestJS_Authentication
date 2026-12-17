@@ -1,6 +1,6 @@
-import {Injectable} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
+import {Inject, Injectable} from '@nestjs/common';
 import {ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface} from 'class-validator';
+import authConfig, {type AuthConfig} from '@config/auth.config';
 import {DEFAULT_PASSWORD_RULES, PasswordPolicy, PasswordRules} from '../../domain/services/password.policy';
 
 /**
@@ -12,21 +12,19 @@ import {DEFAULT_PASSWORD_RULES, PasswordPolicy, PasswordRules} from '../../domai
 export class PasswordValidator implements ValidatorConstraintInterface {
   private readonly rules: PasswordRules;
 
-  constructor(configService: ConfigService) {
-    const get = <K extends keyof PasswordRules>(key: K): PasswordRules[K] =>
-      configService.get<PasswordRules[K]>(`authConfig.password.${key}`, DEFAULT_PASSWORD_RULES[key]);
+  constructor(@Inject(authConfig.KEY) config: AuthConfig) {
+    const {password} = config;
     this.rules = {
-      minLength: get('minLength'),
-      maxLength: get('maxLength'),
-      requireLowercase: get('requireLowercase'),
-      requireUppercase: get('requireUppercase'),
-      requireNumbers: get('requireNumbers'),
-      requireSpecialCharacters: get('requireSpecialCharacters'),
-      specialCharacters: get('specialCharacters'),
-      disallowRepeating: get('disallowRepeating'),
-      disallowSequential: get('disallowSequential'),
-      blacklistCommon: get('blacklistCommon'),
-      blockedPasswords: get('blockedPasswords')
+      ...DEFAULT_PASSWORD_RULES,
+      minLength: password.minLength,
+      maxLength: password.maxLength,
+      requireLowercase: password.requireLowercase,
+      requireUppercase: password.requireUppercase,
+      requireNumbers: password.requireNumbers,
+      requireSpecialCharacters: password.requireSpecialCharacters,
+      disallowRepeating: password.disallowRepeating,
+      disallowSequential: password.disallowSequential,
+      blacklistCommon: password.blacklistCommon
     };
   }
 

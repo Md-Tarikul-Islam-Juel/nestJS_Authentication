@@ -1,4 +1,5 @@
 import type {User} from '../entities/user.entity';
+import type {OtpCode} from '../value-objects/otp-code.vo';
 
 /**
  * One-time passcodes sent by email (sign-up verification, MFA sign-in, password reset).
@@ -14,5 +15,5 @@ export interface OtpPort {
    * Verify and consume the user's OTP (single use). Wrong guesses count toward a lockout.
    * Throws AccountLockedError (403) while locked, InvalidOtpError (401) when wrong, expired or already used.
    */
-  consume(user: User, otp: string): Promise<void>;
+  consume(user: User, otp: OtpCode): Promise<void>;
 }

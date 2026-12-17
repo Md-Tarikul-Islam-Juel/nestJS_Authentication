@@ -202,6 +202,23 @@ export class RedisService {
     return deleted === 1;
   }
 
+  /**
+   * Atomically replace `key` with `nextValue` (and reset its TTL) only if it still holds `expectedValue`
+   * (compare-and-set via Lua). Returns true when this call swapped it — of two parallel callers
+   * presenting the same expected value, exactly one wins.
+   */
+  async setIfEquals(key: string, expectedValue: string, nextValue: string, ttlSeconds: number): Promise<boolean> {
+    await this.ensureConnected();
+    const script =
+      "if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 else return 0 end";
+    const swapped = await withTimeout(
+      this.redisClient.eval(script, 1, key, expectedValue, nextValue, String(ttlSeconds)) as Promise<number>,
+      DEFAULT_IO_TIMEOUT_MS,
+      `Redis setIfEquals timeout for ${key}`
+    );
+    return swapped === 1;
+  }
+
   /** Atomically read and delete a key (GETDEL). */
   async getdel(key: string): Promise<string | null> {
     await this.ensureConnected();

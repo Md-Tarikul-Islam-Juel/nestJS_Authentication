@@ -4,6 +4,7 @@ import {ForgetPasswordCommand} from '../commands/forget-password.command';
 import {OTP_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
 import type {OtpPort} from '../../domain/ports/otp.port';
 import type {OtpSentResult} from '../types/auth-results.type';
+import {Email} from '../../domain/value-objects/email.vo';
 
 /**
  * Step 1 of password recovery: email a one-time code. The user finishes with ResetPasswordUseCase.
@@ -17,7 +18,7 @@ export class ForgetPasswordUseCase {
   ) {}
 
   async execute(command: ForgetPasswordCommand): Promise<OtpSentResult> {
-    const user = await this.userRepository.findByEmailString(command.email);
+    const user = await this.userRepository.findByEmail(Email.create(command.email));
 
     if (user) {
       await this.otp.send(user.email.getValue());

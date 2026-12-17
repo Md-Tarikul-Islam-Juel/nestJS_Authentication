@@ -24,31 +24,31 @@ export interface PendingUserData {
 }
 
 /**
- * Repository Port following DATABASE_STANDARDS.md
- * Supports transaction-scoped operations via withTx()
- * All database queries MUST go through this repository (no direct Prisma access in services)
+ * User aggregate persistence. Reads exclude soft-deleted users.
+ *
+ * State changes go through the entity (`user.changePassword(...)`, `user.markAsVerified(...)`)
+ * and are persisted with `update(user)`. Counters that concurrent requests change
+ * (failed OTP attempts, lock, last activity) have dedicated atomic methods instead —
+ * a read-modify-write of those fields would let parallel requests bypass the lockout.
  */
 export interface UserRepositoryPort {
   findByEmail(email: Email): Promise<User | null>;
-  findByEmailString(email: string): Promise<User | null>; // Convenience method for string emails
   findById(id: bigint): Promise<User | null>;
+  /** Insert a new user. */
   save(user: User): Promise<User>;
+  /**
+   * Persist the entity-owned fields of an existing, non-deleted user:
+   * password, verified, names, mfaEnabled, loginSource, authorizerId, updatedAt.
+   * Does NOT write the concurrency-managed fields listed above.
+   */
   update(user: User): Promise<User>;
-  delete(id: bigint): Promise<void>; // Soft delete (sets deletedAt)
-  hardDelete(id: bigint): Promise<void>; // Permanent delete (removes record)
 
   /**
-   * Create an unverified user, or reset an existing unverified user with the same email.
+   * Create an unverified user, or reset an existing unverified user with the same email (atomic upsert).
    * Note: an existing user's password is intentionally left unchanged.
    */
   upsertPendingUser(data: PendingUserData): Promise<User>;
 
-  // Partial update methods for common operations
-  updateVerificationStatus(id: bigint, verified: boolean): Promise<User>;
-  updateForgotPasswordStatus(id: bigint, isForgetPassword: boolean): Promise<User>;
-  /** Store a new password hash and clear the forget-password flag. Active (non-deleted) users only. */
-  updatePassword(id: bigint, hashedPassword: string): Promise<User>;
-  updateLogoutPin(id: bigint, logoutPin: string): Promise<User>;
   /** Set last activity for an active (non-deleted) user; no-op if the user is gone. */
   updateLastActivityAt(id: bigint, lastActivityAt: Date): Promise<void>;
   /**
@@ -58,7 +58,6 @@ export interface UserRepositoryPort {
   registerFailedOtpAttempt(id: bigint, maxAttempts: number, lockUntil: Date): Promise<{attempts: number; locked: boolean}>;
   /** Clear failed attempts and any lock after a successful OTP. */
   resetOtpAttempts(id: bigint): Promise<void>;
-  getLogoutPin(id: bigint): Promise<string | null>;
 
   /**
    * Returns a transaction-scoped repository bound to the provided transaction handle

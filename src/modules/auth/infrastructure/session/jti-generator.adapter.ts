@@ -1,16 +1,17 @@
 import {Injectable} from '@nestjs/common';
 import {JtiProvider} from '@platform/jwt/jti.provider';
-import {JtiGeneratorPort} from '../../domain/ports/jti-generator.port';
+import type {JtiGeneratorPort} from '../../domain/ports/jti-generator.port';
+import {asJti, asSessionId, type Jti, type SessionId} from '../../domain/value-objects/session-ids';
 
 @Injectable()
 export class JtiGeneratorAdapter implements JtiGeneratorPort {
   constructor(private readonly jtiProvider: JtiProvider) {}
 
-  generateJti(): string {
-    return this.jtiProvider.generateJti();
+  generateJti(): Jti {
+    return asJti(this.jtiProvider.generateJti());
   }
 
-  generateSessionId(): string {
-    return this.jtiProvider.generateSessionId();
+  generateSessionId(): SessionId {
+    return asSessionId(this.jtiProvider.generateSessionId());
   }
 }

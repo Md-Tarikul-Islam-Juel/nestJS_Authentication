@@ -1,42 +1,33 @@
-import {Injectable} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
+import {Inject, Injectable} from '@nestjs/common';
 import {PassportStrategy} from '@nestjs/passport';
 import {Profile, Strategy} from 'passport-facebook';
-
-interface FacebookUser {
-  email: string;
-  authorizerId: string;
-  firstName: string;
-  lastName: string;
-  loginSource: string;
-}
+import authConfig, {type AuthConfig} from '@config/auth.config';
+import type {OAuthUser} from '../../application/types/auth.types';
+import {requireOAuthSetting} from './oauth-config.util';
+import {FacebookProfileMapper} from './oauth-profile.mapper';
 
 @Injectable()
 export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
-  constructor(private readonly configService: ConfigService) {
+  private readonly mapper = new FacebookProfileMapper();
+
+  constructor(@Inject(authConfig.KEY) config: AuthConfig) {
+    const facebook = config.oauth.facebook;
     super({
-      clientID: configService.getOrThrow<string>('FACEBOOK_CLIENT_ID'),
-      clientSecret: configService.getOrThrow<string>('FACEBOOK_CLIENT_SECRET'),
-      callbackURL: configService.getOrThrow<string>('FACEBOOK_CALLBACK_URL'),
+      clientID: requireOAuthSetting(facebook.clientId, 'FACEBOOK_CLIENT_ID'),
+      clientSecret: requireOAuthSetting(facebook.clientSecret, 'FACEBOOK_CLIENT_SECRET'),
+      callbackURL: requireOAuthSetting(facebook.callbackUrl, 'FACEBOOK_CALLBACK_URL'),
       profileFields: ['email', 'name']
     });
   }
 
   async validate(
-    accessToken: string,
-    refreshToken: string,
+    _accessToken: string,
+    _refreshToken: string,
     profile: Profile,
-    done: (error: unknown, user?: FacebookUser | boolean | null) => void
+    done: (error: unknown, user?: OAuthUser | false) => void
   ): Promise<void> {
     try {
-      const user: FacebookUser = {
-        authorizerId: profile.id,
-        firstName: profile.name?.givenName ?? '',
-        lastName: profile.name?.familyName ?? '',
-        email: `${profile.id}@facebook.com`,
-        loginSource: 'facebook'
-      };
-      done(null, user);
+      done(null, this.mapper.toOAuthUser(profile));
     } catch (error) {
       done(error, false);
     }

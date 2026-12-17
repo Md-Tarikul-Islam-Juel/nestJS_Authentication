@@ -1,46 +1,45 @@
-import {Injectable} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
+import {Inject, Injectable} from '@nestjs/common';
+import authConfig, {type AuthConfig} from '@config/auth.config';
 import {RedisService} from '@platform/redis/redis.service';
-import {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
+import type {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
+import type {Jti, SessionId} from '../../domain/value-objects/session-ids';
 
 /**
  * Redis-backed refresh-token JTI allowlist (one current JTI per session).
  */
 @Injectable()
 export class JtiAllowlistAdapter implements JtiAllowlistPort {
-  constructor(
-    private readonly configService: ConfigService,
-    private readonly redis: RedisService
-  ) {}
+  private readonly keyPrefix: string;
 
-  async setCurrentJtiForSession(sessionId: string, jti: string, ttlSeconds: number): Promise<void> {
+  constructor(
+    @Inject(authConfig.KEY) config: AuthConfig,
+    private readonly redis: RedisService
+  ) {
+    this.keyPrefix = config.token.redis.prefix || 'auth:';
+  }
+
+  async setCurrentJtiForSession(sessionId: SessionId, jti: Jti, ttlSeconds: number): Promise<void> {
     await this.redis.set(this.getSessionJtiKey(sessionId), jti, ttlSeconds);
   }
 
-  getCurrentJtiForSession(sessionId: string): Promise<string | null> {
-    return this.redis.get(this.getSessionJtiKey(sessionId));
+  async getCurrentJtiForSession(sessionId: SessionId): Promise<Jti | null> {
+    return (await this.redis.get(this.getSessionJtiKey(sessionId))) as Jti | null;
   }
 
-  async revokeSession(sessionId: string): Promise<void> {
+  async revokeSession(sessionId: SessionId): Promise<void> {
     await this.redis.del(this.getSessionJtiKey(sessionId));
   }
 
   /**
-   * Rotate: if the stored jti matches expected, replace with next and reset TTL.
-   * GET-then-SET (not atomic); acceptable for low contention per session.
+   * Rotate: if the stored jti still equals `expectedJti`, replace it with `nextJti` and reset the TTL.
+   * Atomic compare-and-set, so a refresh token works exactly once even under parallel requests
+   * (a non-atomic GET-then-SET would let two refreshes with the same token both succeed).
    */
-  async rotateIfMatches(sessionId: string, expectedJti: string, nextJti: string, ttlSeconds: number): Promise<boolean> {
-    const key = this.getSessionJtiKey(sessionId);
-    const current = await this.redis.get(key);
-    if (!current || current !== expectedJti) {
-      return false;
-    }
-    await this.redis.set(key, nextJti, ttlSeconds);
-    return true;
+  rotateIfMatches(sessionId: SessionId, expectedJti: Jti, nextJti: Jti, ttlSeconds: number): Promise<boolean> {
+    return this.redis.setIfEquals(this.getSessionJtiKey(sessionId), expectedJti, nextJti, ttlSeconds);
   }
 
-  getSessionJtiKey(sessionId: string): string {
-    const prefix = this.configService.get<string>('authConfig.token.redis.prefix') || 'auth:';
-    return `${prefix}session:${sessionId}:jti`;
+  getSessionJtiKey(sessionId: SessionId): string {
+    return `${this.keyPrefix}session:${sessionId}:jti`;
   }
 }

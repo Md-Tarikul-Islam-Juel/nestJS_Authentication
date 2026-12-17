@@ -1,81 +1,140 @@
+import type {LoginSource} from '../enums/login-source.enum';
+import {AccountLockedError} from '../errors/account-locked.error';
 import {UserAlreadyVerifiedError} from '../errors/user-already-verified.error';
 import type {Email} from '../value-objects/email.vo';
 import type {Password} from '../value-objects/password.vo';
 
+/** Everything a User is made of. Passed as one object so fields can't be swapped by position. */
+export interface UserProps {
+  id: bigint; // Snowflake id, generated in the use case
+  email: Email;
+  password: Password; // read through getPassword(); never exposed as a field
+  firstName: string | null;
+  lastName: string | null;
+  verified: boolean;
+  loginSource: LoginSource;
+  authorizerId: string | null;
+  mfaEnabled: boolean;
+  failedOtpAttempts: number;
+  accountLockedUntil: Date | null;
+  lastActivityAt: Date | null;
+  logoutPin: string; // legacy column, no domain meaning
+  deletedAt: Date | null; // soft delete
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 /**
- * User aggregate — Constructor-Based Immutable Pattern.
- * New users are built in use cases (`new User(nextSnowflakeId(), ...)`); persisted users are
- * rebuilt by `UserPrismaMapper.toDomain`. State changes return a new instance.
+ * User aggregate — Constructor-Based Immutable Pattern with a props object.
+ * New users are built in use cases (`new User({id: nextSnowflakeId(), ...})`); persisted users are
+ * rebuilt by `UserPrismaMapper.toDomain`. Behaviour methods enforce the rules and return a new instance.
+ * Time is always passed in (`now`) so the entity never reads the clock itself.
  */
 export class User {
-  constructor(
-    public readonly id: bigint, // Snowflake id, generated in the use case
-    public readonly email: Email,
-    private readonly password: Password, // private: never exposed directly
-    public readonly firstName: string | null,
-    public readonly lastName: string | null,
-    public readonly verified: boolean,
-    public readonly loginSource: string,
-    public readonly authorizerId: string | null,
-    public readonly mfaEnabled: boolean,
-    public readonly failedOtpAttempts: number,
-    public readonly accountLockedUntil: Date | null,
-    public readonly lastActivityAt: Date | null,
-    public readonly logoutPin: string,
-    public readonly deletedAt: Date | null, // soft delete
-    public readonly createdAt: Date,
-    public readonly updatedAt: Date
-  ) {}
+  private readonly props: Readonly<UserProps>;
+
+  constructor(props: UserProps) {
+    this.props = Object.freeze({...props});
+  }
+
+  // ── State ─────────────────────────────────────────────────────────────────
+
+  get id(): bigint {
+    return this.props.id;
+  }
+  get email(): Email {
+    return this.props.email;
+  }
+  get firstName(): string | null {
+    return this.props.firstName;
+  }
+  get lastName(): string | null {
+    return this.props.lastName;
+  }
+  get verified(): boolean {
+    return this.props.verified;
+  }
+  get loginSource(): LoginSource {
+    return this.props.loginSource;
+  }
+  get authorizerId(): string | null {
+    return this.props.authorizerId;
+  }
+  get mfaEnabled(): boolean {
+    return this.props.mfaEnabled;
+  }
+  get failedOtpAttempts(): number {
+    return this.props.failedOtpAttempts;
+  }
+  get accountLockedUntil(): Date | null {
+    return this.props.accountLockedUntil;
+  }
+  get lastActivityAt(): Date | null {
+    return this.props.lastActivityAt;
+  }
+  get logoutPin(): string {
+    return this.props.logoutPin;
+  }
+  get deletedAt(): Date | null {
+    return this.props.deletedAt;
+  }
+  get createdAt(): Date {
+    return this.props.createdAt;
+  }
+  get updatedAt(): Date {
+    return this.props.updatedAt;
+  }
+
+  getPassword(): Password {
+    return this.props.password;
+  }
 
   // ── Queries ───────────────────────────────────────────────────────────────
 
-  getPassword(): Password {
-    return this.password;
-  }
-
   isVerified(): boolean {
-    return this.verified;
+    return this.props.verified;
   }
 
-  isLocked(now: Date = new Date()): boolean {
-    return this.accountLockedUntil !== null && now < this.accountLockedUntil;
+  isLocked(now: Date): boolean {
+    return this.props.accountLockedUntil !== null && now < this.props.accountLockedUntil;
   }
 
   isDeleted(): boolean {
-    return this.deletedAt !== null;
+    return this.props.deletedAt !== null;
   }
 
-  // ── Immutable behaviour ───────────────────────────────────────────────────
+  /** Whole minutes (rounded up) until the lock ends; 0 when not locked. */
+  lockRemainingMinutes(now: Date): number {
+    if (!this.isLocked(now) || !this.props.accountLockedUntil) return 0;
+    return Math.ceil((this.props.accountLockedUntil.getTime() - now.getTime()) / 60_000);
+  }
 
-  markAsVerified(): User {
-    if (this.verified) {
+  // ── Rules ─────────────────────────────────────────────────────────────────
+
+  /** Throws AccountLockedError (403) while the account is locked. */
+  assertNotLocked(now: Date): void {
+    if (this.isLocked(now)) {
+      throw new AccountLockedError(this.lockRemainingMinutes(now));
+    }
+  }
+
+  // ── Behaviour (returns a new instance) ────────────────────────────────────
+
+  /** Mark the email as verified. Throws UserAlreadyVerifiedError if it already is. */
+  markAsVerified(now: Date): User {
+    if (this.props.verified) {
       throw new UserAlreadyVerifiedError();
     }
-    return this.copy({verified: true});
+    return this.copy({verified: true}, now);
   }
 
-  withPassword(newPassword: Password): User {
-    return this.copy({password: newPassword});
+  /** Replace the password hash (change or reset). */
+  changePassword(newPassword: Password, now: Date): User {
+    return this.copy({password: newPassword}, now);
   }
 
-  private copy(changes: {verified?: boolean; password?: Password}): User {
-    return new User(
-      this.id,
-      this.email,
-      changes.password ?? this.password,
-      this.firstName,
-      this.lastName,
-      changes.verified ?? this.verified,
-      this.loginSource,
-      this.authorizerId,
-      this.mfaEnabled,
-      this.failedOtpAttempts,
-      this.accountLockedUntil,
-      this.lastActivityAt,
-      this.logoutPin,
-      this.deletedAt,
-      this.createdAt,
-      new Date()
-    );
+  private copy(changes: Partial<Pick<UserProps, 'verified' | 'password'>>, now: Date): User {
+    return new User({...this.props, ...changes, updatedAt: now});
   }
 }
+

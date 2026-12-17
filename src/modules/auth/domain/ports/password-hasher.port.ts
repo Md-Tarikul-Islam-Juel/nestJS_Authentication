@@ -4,12 +4,11 @@
  */
 export interface PasswordHasherPort {
   /**
-   * Hash a plain text password
+   * Hash a plain text password (cost factor is an adapter concern, set from config)
    * @param password - Plain text password to hash
-   * @param saltRounds - Number of salt rounds for hashing (typically 10-12)
    * @returns Hashed password string
    */
-  hash(password: string, saltRounds: number): Promise<string>;
+  hash(password: string): Promise<string>;
 
   /**
    * Compare a plain text password with a hashed password

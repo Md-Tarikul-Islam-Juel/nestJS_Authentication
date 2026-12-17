@@ -13,3 +13,5 @@ export const JTI_ALLOWLIST_PORT = Symbol('JtiAllowlistPort');
 export const JTI_GENERATOR_PORT = Symbol('JtiGeneratorPort');
 export const USER_SESSION_INDEX_PORT = Symbol('UserSessionIndexPort');
 export const DEV_OTP_VIEWER_PORT = Symbol('DevOtpViewerPort');
+/** OtpLockoutPolicy instance built from config (domain rule object, not a port). */
+export const OTP_LOCKOUT_POLICY = Symbol('OtpLockoutPolicy');

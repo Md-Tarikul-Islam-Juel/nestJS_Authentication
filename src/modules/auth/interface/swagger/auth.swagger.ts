@@ -45,9 +45,9 @@ export const authSwagger = {
   resend: {
     summary: 'Resend OTP email',
     body: ResendDto,
-    okResponse: {description: 'OTP email sent', type: OtpSentResponseDto},
+    description: 'Always returns the same response, whether or not the email has an account or the account is locked (no account enumeration). An email is sent only to active, unlocked accounts.',
+    okResponse: {description: 'Request accepted; OTP emailed if the account can receive one', type: OtpSentResponseDto},
     responses: [
-      {status: HttpStatus.FORBIDDEN, description: 'Account temporarily locked'},
       {status: HttpStatus.SERVICE_UNAVAILABLE, description: 'OTP could not be stored or sent'},
       {status: HttpStatus.TOO_MANY_REQUESTS, description: 'Rate limit exceeded'}
     ]

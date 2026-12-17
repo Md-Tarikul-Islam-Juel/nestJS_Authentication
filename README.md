@@ -164,7 +164,7 @@ src/
 │  │  │  ├─ cache/                               # otp-cache, user-activity, dev-otp-viewer (Redis)
 │  │  │  ├─ session/                             # session-tokens, jti-allowlist, jti-generator,
 │  │  │  │                                       # user-session-index (Redis logic lives HERE)
-│  │  │  ├─ email/                               # email.service, otp-email-dev, otp-email-production
+│  │  │  ├─ email/                               # otp-email-dev, otp-email-production
 │  │  │  ├─ jwt/                                 # jwt.adapter.ts, token-config.factory.ts
 │  │  │  ├─ oauth/                               # google.adapter.ts, facebook.adapter.ts (Passport)
 │  │  │  ├─ otp/                                 # otp.adapter.ts, otp-generator.adapter.ts

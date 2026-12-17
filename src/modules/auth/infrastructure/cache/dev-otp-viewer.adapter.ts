@@ -1,5 +1,7 @@
-import {Injectable} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
+import type {ClockPort} from '@common/time/clock.port';
+import {CLOCK_PORT} from '@common/time/di-tokens';
 import {RedisService} from '@platform/redis/redis.service';
 import type {DevOtpViewerPort, OtpRecord} from '../../domain/ports/dev-otp-viewer.port';
 
@@ -15,7 +17,8 @@ export class DevOtpViewerAdapter implements DevOtpViewerPort {
 
   constructor(
     private readonly redisService: RedisService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    @Inject(CLOCK_PORT) private readonly clock: ClockPort
   ) {
     const nodeEnv = this.configService.get<string>('NODE_ENV', 'development');
     this.isEnabled = nodeEnv === 'development';
@@ -30,11 +33,12 @@ export class DevOtpViewerAdapter implements DevOtpViewerPort {
     }
 
     const key = `${this.DEV_OTP_PREFIX}${email}`;
+    const now = this.clock.now();
     const data = {
       email,
       otp,
-      createdAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + expirationMinutes * 60 * 1000).toISOString()
+      createdAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + expirationMinutes * 60 * 1000).toISOString()
     };
 
     await this.redisService.set(key, JSON.stringify(data), expirationMinutes * 60);

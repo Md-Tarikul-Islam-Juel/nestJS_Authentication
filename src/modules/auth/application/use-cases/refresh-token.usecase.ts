@@ -7,6 +7,7 @@ import {RefreshTokenCommand} from '../commands/refresh-token.command';
 import {SESSION_TOKENS_PORT, USER_REPOSITORY_PORT} from '../di-tokens';
 import type {SessionTokensPort} from '../../domain/ports/session-tokens.port';
 import type {Tokens} from '../../domain/ports/jwt-service.port';
+import {asJti, asSessionId} from '../../domain/value-objects/session-ids';
 
 /**
  * Exchange a refresh token for a new access + refresh token pair (rotation: each refresh token works once).
@@ -31,6 +32,6 @@ export class RefreshTokenUseCase {
       throw new UserNotVerifiedError();
     }
 
-    return this.sessionTokens.rotateSession(user, command.sid, command.jti);
+    return this.sessionTokens.rotateSession(user, asSessionId(command.sid), asJti(command.jti));
   }
 }

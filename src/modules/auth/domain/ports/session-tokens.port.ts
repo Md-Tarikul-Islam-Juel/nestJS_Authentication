@@ -1,5 +1,6 @@
 import type {User} from '../entities/user.entity';
 import type {Tokens} from './jwt-service.port';
+import type {Jti, SessionId} from '../value-objects/session-ids';
 
 /**
  * Login sessions backed by access + refresh tokens.
@@ -11,5 +12,5 @@ export interface SessionTokensPort {
   startSession(user: User): Promise<Tokens>;
 
   /** Rotate the refresh token of an existing session. A reused or revoked token throws InvalidTokenError. */
-  rotateSession(user: User, sessionId: string, presentedJti: string): Promise<Tokens>;
+  rotateSession(user: User, sessionId: SessionId, presentedJti: Jti): Promise<Tokens>;
 }

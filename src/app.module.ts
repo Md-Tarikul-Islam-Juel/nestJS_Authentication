@@ -9,6 +9,9 @@ import {ThrottlerBehindProxyGuard} from '@common/guards/throttler-proxy.guard';
 import {LoggingInterceptor} from '@common/interceptors/logging.interceptor';
 import {VersionDeprecationInterceptor} from '@common/interceptors/version-deprecation.interceptor';
 import {LoggerModule} from '@common/observability/logger/logger.module';
+import {ClockModule} from '@common/time/clock.module';
+import {ScheduleModule} from '@nestjs/schedule';
+import {OutboxModule} from '@platform/outbox/outbox.module';
 import {RequestIdMiddleware} from '@common/observability/x-request-id.middleware';
 import {SecurityModule} from '@common/security/security.module';
 import {ConfigModule} from '@config/config.module';
@@ -22,7 +25,7 @@ const isDevelopment = process.env.NODE_ENV === 'development';
 const devModuleImport = isDevelopment ? [DevModule] : [];
 
 @Module({
-  imports: [ConfigModule, PrismaModule, RedisModule, LoggerModule, SecurityModule, AppHttpModule, HealthModule, ...devModuleImport],
+  imports: [ConfigModule, ScheduleModule.forRoot(), ClockModule, PrismaModule, RedisModule, LoggerModule, OutboxModule, SecurityModule, AppHttpModule, HealthModule, ...devModuleImport],
   providers: [
     // Every error → RFC 9457 Problem Details (application/problem+json)
     {

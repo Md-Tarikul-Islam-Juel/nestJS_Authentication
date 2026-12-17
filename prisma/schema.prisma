@@ -41,3 +41,20 @@ model User {
   @@map("users")
 }
 
+
+// Transactional outbox: events written in the same transaction as the state change,
+// published later by the outbox relay (at-least-once). Never store secrets or PII in payload.
+model OutboxEvent {
+  id          BigInt    @id // Snowflake id
+  type        String
+  aggregateId String
+  payload     Json
+  occurredAt  DateTime
+  publishedAt DateTime? // NULL = pending
+  attempts    Int       @default(0)
+  lastError   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([publishedAt, occurredAt])
+  @@map("outbox_events")
+}

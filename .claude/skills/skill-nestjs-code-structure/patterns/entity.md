@@ -47,7 +47,7 @@ export class VerifyUserUseCase {
     // 2. The Entity protects itself. If already verified, it throws internally.
     // 3. The Entity returns a fresh immutable copy of itself with the updated state.
     // Notice how clean the UseCase is! No business rules are leaked here.
-    const verifiedUser: User = user.markAsVerified();
+    const verifiedUser: User = user.markAsVerified(this.clock.now());
     
     // 4. Save the new immutable state back to the database.
     await this.userRepo.update(verifiedUser);
@@ -55,71 +55,62 @@ export class VerifyUserUseCase {
 }
 ```
 
-## Constructor-Based Immutable Pattern
+## Constructor-Based Immutable Pattern (props object)
 
-In this architecture, Entities rely on strong boundaries (Mappers and Ports) for creation, meaning the Entity itself does not require internal `create()` or `restore()` factories. Instead, it uses a rich constructor and relies on an **Immutable** approach for mutations.
+Entities are created with `new Entity(props)` — one **props object**, never positional arguments (with 10+ fields, two booleans can be swapped silently). No `create()`/`restore()` static factories: use cases build new entities, mappers rebuild persisted ones. Mutations return a **new instance**. Time is **passed in** (`now`) — the entity never reads the clock (use cases get it from `CLOCK_PORT`).
 
 ```typescript
 // domain/entities/user.entity.ts
-import { Email } from '../value-objects/email.vo';
-import { Password } from '../value-objects/password.vo';
+export interface UserProps {
+  id: bigint; // Snowflake id, generated in the use case
+  email: Email;
+  password: Password; // read via getPassword(); never a public field
+  firstName: string | null;
+  verified: boolean;
+  accountLockedUntil: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export class User {
-  constructor(
-    public readonly id: bigint,           // Snowflake id, generated in the use case
-    public readonly email: Email,
-    private readonly password: Password, // Private to encapsulate sensitive data
-    public readonly firstName: string | null,
-    public readonly lastName: string | null,
-    public readonly verified: boolean,
-    public readonly createdAt: Date,
-    public readonly updatedAt: Date
-  ) {}
+  private readonly props: Readonly<UserProps>;
 
-  // 1. Getters for encapsulated properties
-  getPassword(): Password {
-    return this.password;
+  constructor(props: UserProps) {
+    this.props = Object.freeze({...props});
   }
 
-  isVerified(): boolean {
-    return this.verified;
+  // 1. Read-only state via getters
+  get id(): bigint { return this.props.id; }
+  get verified(): boolean { return this.props.verified; }
+  getPassword(): Password { return this.props.password; }
+
+  // 2. Queries / rules take `now`
+  isLocked(now: Date): boolean {
+    return this.props.accountLockedUntil !== null && now < this.props.accountLockedUntil;
+  }
+  assertNotLocked(now: Date): void {
+    if (this.isLocked(now)) throw new AccountLockedError();
   }
 
-  // 2. Immutable Behavior (Returns a new Entity instance)
-  withPassword(newPassword: Password): User {
-    return new User(
-      this.id,
-      this.email,
-      newPassword,
-      this.firstName,
-      this.lastName,
-      this.verified,
-      this.createdAt,
-      new Date()
-    );
+  // 3. Behaviour with a business rule → new instance
+  markAsVerified(now: Date): User {
+    if (this.props.verified) throw new UserAlreadyVerifiedError(); // DomainError, never plain Error
+    return this.copy({verified: true}, now);
   }
 
-  // 3. Immutable Behavior with a business rule
-  markAsVerified(): User {
-    // Business Rule Check: Protect internal state! (DomainError, never plain Error)
-    if (this.verified) {
-      throw new UserAlreadyVerifiedError();
-    }
+  changePassword(newPassword: Password, now: Date): User {
+    return this.copy({password: newPassword}, now);
+  }
 
-    return new User(
-      this.id,
-      this.email,
-      this.password,
-      this.firstName,
-      this.lastName,
-      true, // State change
-      this.createdAt,
-      new Date() // Timestamp update
-    );
+  private copy(changes: Partial<UserProps>, now: Date): User {
+    return new User({...this.props, ...changes, updatedAt: now});
   }
 }
 ```
 
+### Persisting entity changes
+- `repo.update(user)` writes only **entity-owned** fields (password, verified, names…).
+- Fields that concurrent requests change (failed-attempt counters, locks, last-activity) get **dedicated atomic repository methods** (`registerFailedOtpAttempt`, `updateLastActivityAt`). Never read-modify-write them through `update(user)` — a stale copy would undo a parallel change (e.g. reset a lockout counter).
 
 
 ## Entity Naming

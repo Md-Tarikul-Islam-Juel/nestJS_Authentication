@@ -1,7 +1,24 @@
-import {registerAs} from '@nestjs/config';
+import {type ConfigType, registerAs} from '@nestjs/config';
 
-export default registerAs('authConfig', () => ({
-  bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '14', 10),
+/** `true`/`false` (any case) → boolean; anything else (incl. unset) → `fallback`. */
+const bool = (value: string | undefined, fallback: boolean): boolean => {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return fallback;
+};
+
+const int = (value: string | undefined, fallback: number): number => {
+  const parsed = parseInt(value ?? '', 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+};
+
+/**
+ * Auth configuration. Inject it typed — never by string key:
+ *   constructor(@Inject(authConfig.KEY) private readonly config: AuthConfig) {}
+ */
+const authConfig = registerAs('authConfig', () => ({
+  bcryptSaltRounds: int(process.env.BCRYPT_SALT_ROUNDS, 14),
 
   token: {
     useJwe: process.env.USE_JWE?.toLowerCase() === 'true' || process.env.USE_JWE === undefined, // default to true
@@ -13,7 +30,7 @@ export default registerAs('authConfig', () => ({
     jweJwtRefreshTokenExpireTime: process.env.JWE_JWT_REFRESH_TOKEN_EXPIRATION ?? '30d', // default to 30 days
     jti: {
       strategy: process.env.REFRESH_JTI_STRATEGY ?? 'uuid', // uuid | nanoid | random-bytes
-      length: parseInt(process.env.REFRESH_JTI_LENGTH ?? '21', 10),
+      length: int(process.env.REFRESH_JTI_LENGTH, 21),
       prefix: process.env.REFRESH_JTI_PREFIX ?? ''
     },
     session: {
@@ -32,27 +49,27 @@ export default registerAs('authConfig', () => ({
   },
 
   otp: {
-    otpExpireTime: parseInt(process.env.OTP_EXPIRE_TIME ?? '5', 10),
-    otpMaxFailedAttempts: parseInt(process.env.OTP_MAX_FAILED_ATTEMPTS ?? '5', 10),
-    otpLockoutTime: parseInt(process.env.OTP_LOCKOUT_TIME ?? '5', 10)
+    otpExpireTime: int(process.env.OTP_EXPIRE_TIME, 5),
+    otpMaxFailedAttempts: int(process.env.OTP_MAX_FAILED_ATTEMPTS, 5),
+    otpLockoutTime: int(process.env.OTP_LOCKOUT_TIME, 5)
   },
 
   password: {
-    minLength: parseInt(process.env.PASSWORD_MIN_LENGTH ?? '8', 10),
-    maxLength: parseInt(process.env.PASSWORD_MAX_LENGTH ?? '32', 10),
-    requireLowercase: process.env.PASSWORD_REQUIRE_LOWERCASE ?? true, // default to true
-    requireUppercase: process.env.PASSWORD_REQUIRE_UPPERCASE ?? true, // default to true
-    requireNumbers: process.env.PASSWORD_REQUIRE_NUMBERS ?? true, // default to true
-    requireSpecialCharacters: process.env.PASSWORD_REQUIRE_SPECIAL_CHARACTERS ?? true, // default to true
-    disallowRepeating: process.env.PASSWORD_DISALLOW_REPEATING ?? true, // default to true
-    disallowSequential: process.env.PASSWORD_DISALLOW_SEQUENTIAL ?? true, // default to true
-    blacklistCommon: process.env.PASSWORD_BLACKLIST_COMMON ?? true, // default to true
-    excludeUsername: process.env.PASSWORD_EXCLUDE_USERNAME ?? true // default to true
+    minLength: int(process.env.PASSWORD_MIN_LENGTH, 8),
+    maxLength: int(process.env.PASSWORD_MAX_LENGTH, 32),
+    requireLowercase: bool(process.env.PASSWORD_REQUIRE_LOWERCASE, true),
+    requireUppercase: bool(process.env.PASSWORD_REQUIRE_UPPERCASE, true),
+    requireNumbers: bool(process.env.PASSWORD_REQUIRE_NUMBERS, true),
+    requireSpecialCharacters: bool(process.env.PASSWORD_REQUIRE_SPECIAL_CHARACTERS, true),
+    disallowRepeating: bool(process.env.PASSWORD_DISALLOW_REPEATING, true),
+    disallowSequential: bool(process.env.PASSWORD_DISALLOW_SEQUENTIAL, true),
+    blacklistCommon: bool(process.env.PASSWORD_BLACKLIST_COMMON, true),
+    excludeUsername: bool(process.env.PASSWORD_EXCLUDE_USERNAME, true)
   },
 
   email: {
     host: process.env.OTP_SENDER_MAIL_HOST,
-    port: parseInt(process.env.OTP_SENDER_MAIL_PORT ?? '587', 10),
+    port: int(process.env.OTP_SENDER_MAIL_PORT, 587),
     email: process.env.OTP_SENDER_MAIL,
     pass: process.env.OTP_SENDER_MAIL_PASSWORD
   },
@@ -72,16 +89,19 @@ export default registerAs('authConfig', () => ({
 
   redis: {
     host: process.env.REDIS_HOST,
-    port: parseInt(process.env.REDIS_PORT ?? '6379', 10),
-    cacheExpiration: parseInt(process.env.REDIS_CACHE_EXPIRATION ?? '3600', 10)
+    port: int(process.env.REDIS_PORT, 6379),
+    cacheExpiration: int(process.env.REDIS_CACHE_EXPIRATION, 3600)
   },
 
   database: {
     host: process.env.DATABASE_HOST,
-    port: parseInt(process.env.DATABASE_PORT ?? '5432', 10),
+    port: int(process.env.DATABASE_PORT, 5432),
     user: process.env.DATABASE_USER,
     password: process.env.DATABASE_PASSWORD,
     name: process.env.DATABASE_NAME,
     url: process.env.DATABASE_URL
   }
 }));
+
+export type AuthConfig = ConfigType<typeof authConfig>;
+export default authConfig;

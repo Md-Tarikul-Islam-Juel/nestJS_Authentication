@@ -1,8 +1,8 @@
-import {ExecutionContext, Injectable, UnauthorizedException} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
+import {ExecutionContext, Injectable, UnauthorizedException, Inject} from '@nestjs/common';
 import {JwtService} from '@nestjs/jwt';
 import {AuthGuard} from '@nestjs/passport';
 import * as jose from 'jose';
+import authConfig, {type AuthConfig} from '@config/auth.config';
 import type {Request} from 'express';
 
 /**
@@ -14,7 +14,7 @@ import type {Request} from 'express';
 export class AccessTokenGuard extends AuthGuard('jwt_accessToken_guard') {
   constructor(
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService
+    @Inject(authConfig.KEY) private readonly config: AuthConfig
   ) {
     super();
   }
@@ -60,14 +60,14 @@ export class AccessTokenGuard extends AuthGuard('jwt_accessToken_guard') {
   }
 
   private async decryptJweToken(jweToken: string): Promise<string> {
-    const secret = this.configService.get<string>('authConfig.token.jweAccessTokenSecretKey');
+    const secret = this.config.token.jweAccessTokenSecretKey;
     const secretKey = new TextEncoder().encode(secret);
     const {plaintext} = await jose.compactDecrypt(jweToken, secretKey);
     return new TextDecoder().decode(plaintext);
   }
 
   private async validateJwtToken(token: string, request: Request) {
-    const secret = this.configService.get<string>('authConfig.token.jwtAccessTokenSecretKey');
+    const secret = this.config.token.jwtAccessTokenSecretKey;
     const decoded = this.jwtService.verify(token, {secret});
     request.user = decoded;
   }

@@ -1,12 +1,13 @@
 import {ExecutionContext, Inject, Injectable, UnauthorizedException} from '@nestjs/common';
-import {ConfigService} from '@nestjs/config';
 import {JwtService} from '@nestjs/jwt';
 import {AuthGuard} from '@nestjs/passport';
 import * as jose from 'jose';
+import authConfig, {type AuthConfig} from '@config/auth.config';
 import type {Request} from 'express';
 import {LoggerService} from '@common/observability/logger/logger.service';
 import {JTI_ALLOWLIST_PORT} from '../../application/di-tokens';
 import type {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
+import {asSessionId} from '../../domain/value-objects/session-ids';
 
 /**
  * Refresh Token Strategy
@@ -17,7 +18,7 @@ import type {JtiAllowlistPort} from '../../domain/ports/jti-allowlist.port';
 export class RefreshTokenGuard extends AuthGuard('jwt_refreshToken_guard') {
   constructor(
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    @Inject(authConfig.KEY) private readonly config: AuthConfig,
     private readonly logger: LoggerService,
     @Inject(JTI_ALLOWLIST_PORT) private readonly jtiAllowlist: JtiAllowlistPort
   ) {
@@ -59,7 +60,7 @@ export class RefreshTokenGuard extends AuthGuard('jwt_refreshToken_guard') {
         this.logger.error({message: 'Missing sid/jti in refresh token payload'});
         throw new UnauthorizedException('Invalid token');
       }
-      const currentJti = await this.jtiAllowlist.getCurrentJtiForSession(sid);
+      const currentJti = await this.jtiAllowlist.getCurrentJtiForSession(asSessionId(String(sid)));
       if (!currentJti || currentJti !== jti) {
         this.logger.error({message: 'Refresh token reuse detected or session revoked', details: {sid}});
         throw new UnauthorizedException('Invalid token');
@@ -99,14 +100,14 @@ export class RefreshTokenGuard extends AuthGuard('jwt_refreshToken_guard') {
   }
 
   private async decryptJweToken(jweToken: string): Promise<string> {
-    const secret = this.configService.get<string>('authConfig.token.jweRefreshTokenSecretKey');
+    const secret = this.config.token.jweRefreshTokenSecretKey;
     const secretKey = new TextEncoder().encode(secret);
     const {plaintext} = await jose.compactDecrypt(jweToken, secretKey);
     return new TextDecoder().decode(plaintext);
   }
 
   private async validateJwtToken(token: string, request: Request) {
-    const secret = this.configService.get<string>('authConfig.token.jwtRefreshTokenSecretKey');
+    const secret = this.config.token.jwtRefreshTokenSecretKey;
     const decoded = this.jwtService.verify(token, {secret});
     request.user = decoded;
   }

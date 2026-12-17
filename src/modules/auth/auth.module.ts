@@ -2,10 +2,12 @@ import {MailerModule} from '@nestjs-modules/mailer';
 import {Module} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {APP_INTERCEPTOR} from '@nestjs/core';
-import {ScheduleModule} from '@nestjs/schedule';
+import {LOGGER_PORT} from '@common/observability/logger/di-tokens';
+import type {LoggerPort} from '@common/observability/logger/logger.port';
 import {LoggerModule} from '@common/observability/logger/logger.module';
 import {LoggerService} from '@common/observability/logger/logger.service';
 import {UNIT_OF_WORK_PORT} from '@common/persistence/uow/di-tokens';
+import authConfig, {type AuthConfig} from '@config/auth.config';
 import {PlatformJwtModule} from '@platform/jwt/jwt.module';
 import {PrismaModule} from '@platform/prisma/prisma.module';
 import {EmailQueueModule} from '@platform/queue/email-queue.module';
@@ -22,12 +24,15 @@ import {
   JWT_SERVICE_PORT,
   OTP_CACHE_PORT,
   OTP_GENERATOR_PORT,
+  OTP_LOCKOUT_POLICY,
   PASSWORD_HASHER_PORT,
   USER_REPOSITORY_PORT,
   USER_SESSION_INDEX_PORT
 } from './application/di-tokens';
 import type {DevOtpViewerPort} from './domain/ports/dev-otp-viewer.port';
+import {AuthAuditHandler} from './application/event-handlers/auth-audit.handler';
 import {AuthService} from './application/services/auth.service';
+import {OtpLockoutPolicy} from './domain/services/otp-lockout.policy';
 import {FlushUserActivityUseCase} from './application/use-cases/flush-user-activity.usecase';
 import {RecordUserActivityUseCase} from './application/use-cases/record-user-activity.usecase';
 import {UserActivityFlushJob} from './interface/jobs/user-activity-flush.job';
@@ -43,6 +48,8 @@ import {RegisterUserUseCase} from './application/use-cases/register-user.usecase
 import {ResendOtpUseCase} from './application/use-cases/resend-otp.usecase';
 import {SignInUseCase} from './application/use-cases/sign-in.usecase';
 import {VerifyOtpUseCase} from './application/use-cases/verify-otp.usecase';
+import {NoopUserActivityAdapter} from './infrastructure/cache/noop-user-activity.adapter';
+import {ResilientOtpCache} from './infrastructure/cache/resilient-otp-cache.decorator';
 import {UserActivityAdapter} from './infrastructure/cache/user-activity.adapter';
 import {DevOtpViewerAdapter} from './infrastructure/cache/dev-otp-viewer.adapter';
 import {OtpCacheAdapter} from './infrastructure/cache/otp-cache.adapter';
@@ -66,20 +73,19 @@ import {PasswordValidator} from './interface/validators/password.validator';
 
 @Module({
   imports: [
-    ScheduleModule.forRoot(),
     MailerModule.forRootAsync({
-      useFactory: async (config: ConfigService) => ({
+      useFactory: (config: AuthConfig) => ({
         transport: {
-          host: config.get<string>('authConfig.email.host'),
-          port: config.get<number>('authConfig.email.port'),
+          host: config.email.host,
+          port: config.email.port,
           secure: false,
           auth: {
-            user: config.get<string>('authConfig.email.email'),
-            pass: config.get<string>('authConfig.email.pass')
+            user: config.email.email,
+            pass: config.email.pass
           }
         }
       }),
-      inject: [ConfigService]
+      inject: [authConfig.KEY]
     }),
     PrismaModule,
     RedisModule,
@@ -96,6 +102,7 @@ import {PasswordValidator} from './interface/validators/password.validator';
     FacebookStrategy,
     // Application Layer
     AuthService,
+    AuthAuditHandler,
     RecordUserActivityUseCase,
     FlushUserActivityUseCase,
     UserActivityFlushJob,
@@ -129,14 +136,19 @@ import {PasswordValidator} from './interface/validators/password.validator';
       provide: DEV_OTP_VIEWER_PORT,
       useClass: DevOtpViewerAdapter
     },
+    // Decorator: Redis OTP cache wrapped so failures surface as CacheError (503)
     {
       provide: OTP_CACHE_PORT,
-      useClass: OtpCacheAdapter
+      useFactory: (redisCache: OtpCacheAdapter, logger: LoggerPort) => new ResilientOtpCache(redisCache, logger),
+      inject: [OtpCacheAdapter, LOGGER_PORT]
     },
     OtpCacheAdapter,
+    // Null Object: tracking disabled → NoopUserActivityAdapter, so callers never check a flag
     {
       provide: USER_ACTIVITY_PORT,
-      useClass: UserActivityAdapter
+      useFactory: (config: AuthConfig, redisActivity: UserActivityAdapter) =>
+        config.lastActivity.enabled ? redisActivity : new NoopUserActivityAdapter(),
+      inject: [authConfig.KEY, UserActivityAdapter]
     },
     UserActivityAdapter,
     {
@@ -175,6 +187,11 @@ import {PasswordValidator} from './interface/validators/password.validator';
     {
       provide: SESSION_TOKENS_PORT,
       useClass: SessionTokensAdapter
+    },
+    {
+      provide: OTP_LOCKOUT_POLICY,
+      useFactory: (config: AuthConfig) => new OtpLockoutPolicy(config.otp.otpMaxFailedAttempts, config.otp.otpLockoutTime),
+      inject: [authConfig.KEY]
     },
     {
       provide: OTP_PORT,

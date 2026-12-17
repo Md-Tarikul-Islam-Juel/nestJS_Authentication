@@ -37,7 +37,7 @@ export class CreateUserUseCase {
 
   async execute(command: CreateUserCommand): Promise<User> {
     // 1. Check duplicates (input shape is already validated by the DTO)
-    const existing = await this.userRepository.findByEmail(command.email);
+    const existing = await this.userRepository.findByEmail(Email.create(command.email));
     if (existing) {
       throw new EmailAlreadyExistsError();
     }
@@ -46,17 +46,17 @@ export class CreateUserUseCase {
     const passwordHash = await this.passwordHasher.hash(command.password);
 
     // 3. Create entity — Snowflake id generated HERE, never by the DB
-    const now = new Date();
-    const user = new User(
-      nextSnowflakeId(),
-      Email.create(command.email),
-      Password.create(passwordHash),
-      command.firstName,
-      command.lastName,
-      false, // verified
-      now,
-      now,
-    );
+    const now = this.clock.now(); // CLOCK_PORT — never new Date() in a use case
+    const user = new User({
+      id: nextSnowflakeId(),
+      email: Email.create(command.email),
+      password: Password.create(passwordHash),
+      firstName: command.firstName,
+      lastName: command.lastName,
+      verified: false,
+      createdAt: now,
+      updatedAt: now,
+    });
 
     // 4. Save and return the entity
     return this.userRepository.create(user);
@@ -86,15 +86,14 @@ export class GetUserByIdUseCase {
 
 ```typescript
 return this.uow.withTransaction(async (tx) => {
-  const users = this.userRepository.withTx(tx);
-  const audit = this.auditRepository.withTx(tx);
-  const saved = await users.create(user);
-  await audit.record(AuditEvent.userCreated(saved.id));
+  const saved = await this.userRepository.withTx(tx).save(user);
+  // Domain event in the SAME transaction (OUTBOX_PORT) — published after commit by the outbox relay
+  await this.outbox.add([AuthEvents.userRegistered(saved.id, now)], tx);
   return saved;
 });
 ```
 
-No external calls (email, HTTP, queue) inside the transaction — do them after it commits.
+No external calls (email, HTTP, queue) inside the transaction — do them after it commits, or record a domain event in the outbox and handle the side effect in a subscriber (`DomainEventBus`). Event payloads hold ids only: never passwords, OTPs, tokens or PII.
 
 ## Use Case Naming
 
